@@ -1,0 +1,178 @@
+import {
+  validateOptionalUrlArray,
+  validatePhotoDailyUrls,
+} from "@/lib/api/diary-entry-validation";
+import { getPairForMember } from "@/lib/api/pair-access";
+import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+type PatchBody = {
+  entry_date?: string;
+  mood_score?: number | null;
+  photo_daily_urls?: string[];
+  photo_food_urls?: string[];
+  photo_outfit_urls?: string[];
+  journal_highlight?: string | null;
+  journal_lowlight?: string | null;
+  spotify_track_url?: string | null;
+};
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ pairId: string; entryId: string }> },
+) {
+  const auth = await getAuthContext(request);
+  if (!auth.ok) return jsonError(auth.status, auth.message);
+
+  const { pairId, entryId } = await context.params;
+  const pair = await getPairForMember(
+    auth.ctx.supabase,
+    pairId,
+    auth.ctx.user.id,
+  );
+  if (!pair) return jsonError(404, "Pair not found or access denied");
+
+  const { data, error } = await auth.ctx.supabase
+    .from("diary_entries")
+    .select("*")
+    .eq("id", entryId)
+    .eq("pair_id", pairId)
+    .maybeSingle();
+
+  if (error) return jsonError(500, error.message);
+  if (!data) return jsonError(404, "Diary entry not found");
+
+  return jsonOk({ diary_entry: data });
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ pairId: string; entryId: string }> },
+) {
+  const auth = await getAuthContext(request);
+  if (!auth.ok) return jsonError(auth.status, auth.message);
+
+  const { pairId, entryId } = await context.params;
+  const pair = await getPairForMember(
+    auth.ctx.supabase,
+    pairId,
+    auth.ctx.user.id,
+  );
+  if (!pair) return jsonError(404, "Pair not found or access denied");
+
+  const { data: existing, error: exErr } = await auth.ctx.supabase
+    .from("diary_entries")
+    .select("*")
+    .eq("id", entryId)
+    .eq("pair_id", pairId)
+    .maybeSingle();
+
+  if (exErr) return jsonError(500, exErr.message);
+  if (!existing) return jsonError(404, "Diary entry not found");
+
+  if (existing.author_user_id !== auth.ctx.user.id) {
+    return jsonError(403, "Only the author can update this entry");
+  }
+
+  let body: PatchBody;
+  try {
+    body = (await request.json()) as PatchBody;
+  } catch {
+    return jsonError(400, "Invalid JSON body");
+  }
+
+  const updates: Record<string, unknown> = {};
+
+  if (body.entry_date !== undefined) updates.entry_date = body.entry_date;
+  if (body.mood_score !== undefined) updates.mood_score = body.mood_score;
+  if (body.journal_highlight !== undefined) {
+    updates.journal_highlight = body.journal_highlight;
+  }
+  if (body.journal_lowlight !== undefined) {
+    updates.journal_lowlight = body.journal_lowlight;
+  }
+  if (body.spotify_track_url !== undefined) {
+    updates.spotify_track_url = body.spotify_track_url;
+  }
+
+  if (body.photo_daily_urls !== undefined) {
+    const dailyErr = validatePhotoDailyUrls(body.photo_daily_urls);
+    if (dailyErr) return jsonError(400, dailyErr);
+    updates.photo_daily_urls = body.photo_daily_urls;
+  }
+
+  if (body.photo_food_urls !== undefined) {
+    const foodErr = validateOptionalUrlArray(
+      "photo_food_urls",
+      body.photo_food_urls,
+    );
+    if (foodErr) return jsonError(400, foodErr);
+    updates.photo_food_urls = body.photo_food_urls;
+  }
+
+  if (body.photo_outfit_urls !== undefined) {
+    const outfitErr = validateOptionalUrlArray(
+      "photo_outfit_urls",
+      body.photo_outfit_urls,
+    );
+    if (outfitErr) return jsonError(400, outfitErr);
+    updates.photo_outfit_urls = body.photo_outfit_urls;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return jsonError(400, "No fields to update");
+  }
+
+  updates.updated_at = new Date().toISOString();
+
+  const { data, error } = await auth.ctx.supabase
+    .from("diary_entries")
+    .update(updates)
+    .eq("id", entryId)
+    .eq("pair_id", pairId)
+    .select()
+    .single();
+
+  if (error) return jsonError(500, error.message);
+  return jsonOk({ diary_entry: data });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ pairId: string; entryId: string }> },
+) {
+  const auth = await getAuthContext(request);
+  if (!auth.ok) return jsonError(auth.status, auth.message);
+
+  const { pairId, entryId } = await context.params;
+  const pair = await getPairForMember(
+    auth.ctx.supabase,
+    pairId,
+    auth.ctx.user.id,
+  );
+  if (!pair) return jsonError(404, "Pair not found or access denied");
+
+  const { data: existing, error: exErr } = await auth.ctx.supabase
+    .from("diary_entries")
+    .select("author_user_id")
+    .eq("id", entryId)
+    .eq("pair_id", pairId)
+    .maybeSingle();
+
+  if (exErr) return jsonError(500, exErr.message);
+  if (!existing) return jsonError(404, "Diary entry not found");
+
+  if (existing.author_user_id !== auth.ctx.user.id) {
+    return jsonError(403, "Only the author can delete this entry");
+  }
+
+  const { error } = await auth.ctx.supabase
+    .from("diary_entries")
+    .delete()
+    .eq("id", entryId)
+    .eq("pair_id", pairId);
+
+  if (error) return jsonError(500, error.message);
+  return new Response(null, { status: 204 });
+}

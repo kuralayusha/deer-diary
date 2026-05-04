@@ -20,6 +20,9 @@
 # production
 /build
 
+# mobile (Swift project; not tracked in this repo)
+/app-mobile/
+
 # misc
 .DS_Store
 *.pem
@@ -39,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local vendor clones (e.g. supabase-swift source inspection)
+/.vendor/
