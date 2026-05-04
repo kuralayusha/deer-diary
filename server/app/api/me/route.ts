@@ -55,10 +55,17 @@ export async function GET(request: Request) {
     return jsonError(500, msg);
   }
 
-  return jsonOk({
-    user: { id: user.id, email: user.email },
-    profile: profile ?? null,
-    profile_settings: settings ?? null,
-    active_pair,
-  });
+  return jsonOk(
+    {
+      user: { id: user.id, email: user.email },
+      profile: profile ?? null,
+      profile_settings: settings ?? null,
+      active_pair,
+    },
+    {
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0, must-revalidate",
+      },
+    },
+  );
 }
