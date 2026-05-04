@@ -115,7 +115,7 @@ function enrichDay(
     submitted_at_b: submittedB,
     unlock_at: unlockAt,
     countdown_seconds,
-    can_open,
+    can_open: canOpen,
     can_view_partner_content: canViewPartnerContent,
     lock_reason,
   };
