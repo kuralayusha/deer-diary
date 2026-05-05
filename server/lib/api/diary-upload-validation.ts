@@ -26,9 +26,11 @@ export function validateDiaryUploadSignInput(body: unknown): {
 
   const raw = body as Record<string, unknown>;
   const kind = String(raw.kind ?? "").trim().toLowerCase() as DiaryUploadKind;
-  const contentType = String(raw.contentType ?? "").trim().toLowerCase();
-  const fileExt = String(raw.fileExt ?? "").trim().toLowerCase();
-  const entryDate = String(raw.entryDate ?? "").trim();
+  const contentType = String(raw.contentType ?? raw.content_type ?? "")
+    .trim()
+    .toLowerCase();
+  const fileExt = String(raw.fileExt ?? raw.file_ext ?? "").trim().toLowerCase();
+  const entryDate = String(raw.entryDate ?? raw.entry_date ?? "").trim();
 
   if (!allowedKinds.has(kind)) {
     return { ok: false, error: "kind must be one of: daily, outfit, food" };
