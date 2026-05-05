@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Xcode user data and local settings
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcuserdatad/
+
+# Build outputs and package manager artifacts
+DerivedData/
+.build/
+Packages/
+
+# Swift Package Manager
+.swiftpm/
+
+# Fastlane and test output
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output/

@@ -1,0 +1,311 @@
+import Foundation
+import Supabase
+
+enum APIClientError: LocalizedError {
+  case invalidURL
+  case http(Int, String?)
+
+  var errorDescription: String? {
+    switch self {
+    case .invalidURL: return "Invalid API URL"
+    case let .http(code, body): return "HTTP \(code): \(body ?? "")"
+    }
+  }
+}
+
+extension Notification.Name {
+  /// API 401 veya geçersiz JWT (kullanıcı silinmiş vb.); `AuthViewModel` dinleyip çıkış yapar.
+  static let gammySessionInvalid = Notification.Name("gammySessionInvalid")
+}
+
+struct MeResponse: Decodable {
+  struct UserDTO: Decodable {
+    let id: UUID?
+    let email: String?
+  }
+
+  struct ProfileSettingsDTO: Decodable {
+    let displayName: String?
+    let language: String?
+    let onboardingCompletedAt: String?
+    let avatarUrl: String?
+  }
+
+  struct DiarySettingsForPairDTO: Decodable {
+    let pairId: UUID?
+    let revealTiming: String?
+    let defaultTimezone: String?
+    let revealDelayDays: Int?
+    let ownerMilestonesCompletedAt: String?
+    let ownerDiaryPrefsCompletedAt: String?
+  }
+
+  struct ActivePairDTO: Decodable {
+    let id: UUID
+    let userAId: UUID
+    let userBId: UUID
+    let inviterUserId: UUID?
+    let createdAt: String
+    let isOwner: Bool
+    let displayNameA: String?
+    let displayNameB: String?
+    let diarySettings: DiarySettingsForPairDTO?
+    let pairSetupComplete: Bool
+    let ownerMilestonesCompleted: Bool
+    let ownerDiaryPrefsCompleted: Bool
+  }
+
+  let user: UserDTO?
+  let profileSettings: ProfileSettingsDTO?
+  let activePair: ActivePairDTO?
+}
+
+struct DiaryTimelineResponse: Decodable {
+  let segments: [TimelineSegmentDTO]
+  let viewerUserId: UUID
+  let userAId: UUID
+  let userBId: UUID
+}
+
+struct TimelineSegmentDTO: Decodable {
+  let kind: String
+  let date: String?
+  let fromDate: String?
+  let toDate: String?
+  let gapDays: Int?
+  let sideASubmitted: Bool?
+  let sideBSubmitted: Bool?
+  let submittedAtA: String?
+  let submittedAtB: String?
+  let unlockAt: String?
+  let countdownSeconds: Int?
+  let canOpen: Bool?
+  let canViewPartnerContent: Bool?
+  let lockReason: String?
+
+  var segmentId: String {
+    switch kind {
+    case "day": return "day-\(date ?? "")"
+    case "gap": return "gap-\(fromDate ?? "")-\(toDate ?? "")"
+    default: return "\(kind)-\(date ?? fromDate ?? "")"
+    }
+  }
+}
+
+struct InvitePreviewResponse: Decodable {
+  let valid: Bool
+  let inviterDisplayName: String?
+  let inviteeHasActivePair: Bool
+}
+
+struct PairInviteCreateResponse: Decodable {
+  struct PairInviteDTO: Decodable {
+    let inviteCode: String
+  }
+
+  let pairInvite: PairInviteDTO
+}
+
+/// Minimal REST helper for the Next.js `/api` routes using the Supabase access token.
+enum APIClient {
+  private static let jsonDecoder: JSONDecoder = {
+    let d = JSONDecoder()
+    d.keyDecodingStrategy = .convertFromSnakeCase
+    return d
+  }()
+
+  private static let jsonEncoder: JSONEncoder = {
+    let e = JSONEncoder()
+    e.keyEncodingStrategy = .convertToSnakeCase
+    return e
+  }()
+
+  static func bootstrapProfile(session: Session) async throws {
+    _ = try await request(
+      path: "/api/me/bootstrap",
+      method: "POST",
+      session: session,
+      body: Data()
+    )
+  }
+
+  static func patchIanaTimezone(session: Session, ianaTimezone: String) async throws {
+    let body = try JSONSerialization.data(withJSONObject: ["iana_timezone": ianaTimezone])
+    _ = try await request(
+      path: "/api/me/settings",
+      method: "PATCH",
+      session: session,
+      body: body
+    )
+  }
+
+  static func getMe(session: Session) async throws -> MeResponse {
+    let data = try await request(path: "/api/me", method: "GET", session: session, body: nil)
+    return try jsonDecoder.decode(MeResponse.self, from: data)
+  }
+
+  static func patchSettings(session: Session, body: some Encodable) async throws {
+    let data = try jsonEncoder.encode(body)
+    _ = try await request(
+      path: "/api/me/settings",
+      method: "PATCH",
+      session: session,
+      body: data
+    )
+  }
+
+  static func createPairInvite(session: Session) async throws -> String {
+    let data = try await request(
+      path: "/api/pair-invites",
+      method: "POST",
+      session: session,
+      body: Data("{}".utf8)
+    )
+    let decoded = try jsonDecoder.decode(PairInviteCreateResponse.self, from: data)
+    return decoded.pairInvite.inviteCode
+  }
+
+  static func previewInvite(session: Session, code: String) async throws -> InvitePreviewResponse {
+    let encoded = code.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? code
+    let data = try await request(
+      path: "/api/pair-invites/preview?code=\(encoded)",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(InvitePreviewResponse.self, from: data)
+  }
+
+  static func acceptInvite(session: Session, code: String, confirmReplacePair: Bool) async throws {
+    let payload = AcceptInviteBody(inviteCode: code, confirmReplacePair: confirmReplacePair)
+    let data = try jsonEncoder.encode(payload)
+    _ = try await request(
+      path: "/api/pair-invites/accept",
+      method: "POST",
+      session: session,
+      body: data
+    )
+  }
+
+  static func postPairMilestonesSetup(session: Session, pairId: UUID, milestones: [MilestoneInput]) async throws {
+    let body = try jsonEncoder.encode(MilestonesSetupBody(milestones: milestones))
+    _ = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/milestones/setup",
+      method: "POST",
+      session: session,
+      body: body
+    )
+  }
+
+  static func patchPairDiarySettings(
+    session: Session,
+    pairId: UUID,
+    defaultTimezone: String?,
+    revealTiming: String?,
+    revealDelayDays: Int?,
+    completePrefs: Bool
+  ) async throws {
+    let payload = DiarySettingsPatchBody(
+      defaultTimezone: defaultTimezone,
+      revealTiming: revealTiming,
+      revealDelayDays: revealDelayDays,
+      completePrefs: completePrefs
+    )
+    let data = try jsonEncoder.encode(payload)
+    _ = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-settings",
+      method: "PATCH",
+      session: session,
+      body: data
+    )
+  }
+
+  static func getPairDiaryTimeline(session: Session, pairId: UUID) async throws -> DiaryTimelineResponse {
+    let data = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-timeline",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(DiaryTimelineResponse.self, from: data)
+  }
+
+  struct MilestoneInput: Encodable {
+    let milestoneType: String
+    let occurredOn: String
+    let title: String?
+  }
+
+  private struct MilestonesSetupBody: Encodable {
+    let milestones: [MilestoneInput]
+  }
+
+  private struct DiarySettingsPatchBody: Encodable {
+    let defaultTimezone: String?
+    let revealTiming: String?
+    let revealDelayDays: Int?
+    let completePrefs: Bool
+  }
+
+  private struct AcceptInviteBody: Encodable {
+    let inviteCode: String
+    let confirmReplacePair: Bool
+  }
+
+  private static func request(
+    path: String,
+    method: String,
+    session: Session,
+    body: Data?
+  ) async throws -> Data {
+    let base = AppConfig.apiBaseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard let url = URL(string: base + path) else { throw APIClientError.invalidURL }
+
+    var req = URLRequest(url: url)
+    req.cachePolicy = .reloadIgnoringLocalCacheData
+    req.httpMethod = method
+    req.setValue("application/json", forHTTPHeaderField: "Accept")
+    req.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+    if let body {
+      req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      req.httpBody = body
+    }
+
+    let (data, response) = try await URLSession.shared.data(for: req)
+    guard let http = response as? HTTPURLResponse else {
+      throw APIClientError.http(-1, nil)
+    }
+    guard (200 ... 299).contains(http.statusCode) else {
+      let msg = String(data: data, encoding: .utf8)
+      if Self.shouldPostSessionInvalid(http.statusCode, body: msg) {
+        NotificationCenter.default.post(name: .gammySessionInvalid, object: nil)
+      }
+      throw APIClientError.http(http.statusCode, msg)
+    }
+    return data
+  }
+
+  private static func shouldPostSessionInvalid(_ status: Int, body: String?) -> Bool {
+    if status == 401 { return true }
+    guard let b = body else { return false }
+    return shouldForceReloginMessage(b)
+  }
+}
+
+extension APIClient {
+  /// `loadMe` / ekran hatalarında mesaj göstermemek için (zaten girişe yönlendiriliyor).
+  static func isSessionInvalidError(_ error: Error) -> Bool {
+    guard let e = error as? APIClientError, case let .http(code, body) = e else { return false }
+    if code == 401 { return true }
+    if let b = body, shouldForceReloginMessage(b) { return true }
+    return false
+  }
+
+  fileprivate static func shouldForceReloginMessage(_ raw: String) -> Bool {
+    let s = raw.lowercased()
+    if s.contains("sub claim") { return true }
+    if s.contains("jwt") && (s.contains("doesn't exist") || s.contains("does not exist")) { return true }
+    if s.contains("invalid") && s.contains("token") { return true }
+    return false
+  }
+}
