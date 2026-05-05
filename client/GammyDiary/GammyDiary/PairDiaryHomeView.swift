@@ -12,7 +12,7 @@ struct PairDiaryHomeView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 16) {
+      VStack(spacing: GammyTheme.Spacing.md) {
         if isLoading {
           ProgressView()
             .padding(.vertical, 32)
@@ -22,8 +22,7 @@ struct PairDiaryHomeView: View {
           Button(String(localized: "Retry")) {
             Task { await load() }
           }
-          .buttonStyle(.borderedProminent)
-          .tint(GammyTheme.primary)
+          .buttonStyle(GammyPrimaryButtonStyle())
         } else if let timeline {
           ForEach(timeline.segments, id: \.segmentId) { seg in
             timelineCard(seg: seg, timeline: timeline)
@@ -33,12 +32,13 @@ struct PairDiaryHomeView: View {
             .foregroundStyle(.secondary)
         }
       }
-      .padding(16)
+      .padding(GammyTheme.Spacing.md)
     }
-    .background(GammyTheme.surface)
-    .navigationTitle(String(localized: "Shared diary"))
-    .navigationBarTitleDisplayMode(.inline)
+    .gammyGlassBackground()
     .task { await load() }
+    .onReceive(NotificationCenter.default.publisher(for: .gammyTimelineNeedsRefresh)) { _ in
+      Task { await load() }
+    }
   }
 
   @MainActor
@@ -97,22 +97,16 @@ struct PairDiaryHomeView: View {
 
       if canOpen {
         NavigationLink {
-          Text(String(localized: "Entry detail"))
-            .navigationTitle(dateLabel)
+          EntryDetailView(session: session, pairId: pairId, date: dateLabel)
         } label: {
           Text(String(localized: "Open"))
             .font(.subheadline.weight(.semibold))
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .tint(GammyTheme.primary)
+        .buttonStyle(GammySecondaryButtonStyle())
       }
     }
-    .padding(16)
-    .background(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(GammyTheme.surfaceContainerHigh.opacity(0.9))
-    )
+    .gammyCard()
     .opacity(canOpen ? 1 : 0.85)
   }
 
@@ -134,11 +128,7 @@ struct PairDiaryHomeView: View {
       Image(systemName: "exclamationmark.circle.fill")
         .foregroundStyle(GammyTheme.error)
     }
-    .padding(16)
-    .background(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(GammyTheme.surfaceContainerHigh.opacity(0.6))
-    )
+    .gammyCard()
   }
 
   private func tickCircle(filled: Bool) -> some View {

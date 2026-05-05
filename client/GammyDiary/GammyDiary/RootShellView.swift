@@ -18,10 +18,10 @@ struct RootShellView: View {
             Button(String(localized: "Retry")) {
               Task { await root.loadMe(session: session) }
             }
-            .buttonStyle(.borderedProminent)
-            .tint(GammyTheme.primary)
+            .buttonStyle(GammyPrimaryButtonStyle())
           }
         }
+        .gammyCard()
         .padding()
       } else if !root.onboardingCompleted, let session = auth.session {
         OnboardingFlowView(session: session, initialDisplayName: root.profileDisplayName) {
@@ -49,6 +49,6 @@ struct RootShellView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(GammyTheme.surface)
+    .gammyGlassBackground()
   }
 }

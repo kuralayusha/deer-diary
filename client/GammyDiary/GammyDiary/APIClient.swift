@@ -16,6 +16,7 @@ enum APIClientError: LocalizedError {
 extension Notification.Name {
   /// API 401 veya geçersiz JWT (kullanıcı silinmiş vb.); `AuthViewModel` dinleyip çıkış yapar.
   static let gammySessionInvalid = Notification.Name("gammySessionInvalid")
+  static let gammyTimelineNeedsRefresh = Notification.Name("gammyTimelineNeedsRefresh")
 }
 
 struct MeResponse: Decodable {
@@ -65,6 +66,58 @@ struct DiaryTimelineResponse: Decodable {
   let viewerUserId: UUID
   let userAId: UUID
   let userBId: UUID
+}
+
+struct DiaryEntryDTO: Decodable {
+  let id: UUID
+  let pairId: UUID
+  let entryDate: String
+  let authorUserId: UUID
+  let moodScore: Int?
+  let photoDailyUrls: [String]
+  let photoFoodUrls: [String]
+  let photoOutfitUrls: [String]
+  let journalHighlight: String?
+  let journalLowlight: String?
+  let spotifyTrackUrl: String?
+  let submittedAt: String
+  let createdAt: String
+  let updatedAt: String
+}
+
+struct DiaryEntriesListResponse: Decodable {
+  let diaryEntries: [DiaryEntryDTO]
+}
+
+struct DiaryEntryResponse: Decodable {
+  let diaryEntry: DiaryEntryDTO
+}
+
+struct DiaryEntryDetailResponse: Decodable {
+  let date: String
+  let canOpen: Bool
+  let canViewPartnerContent: Bool
+  let lockReason: String?
+  let countdownSeconds: Int?
+  let viewerUserId: UUID
+  let partnerUserId: UUID
+  let viewerEntry: DiaryEntryDTO?
+  let partnerEntry: DiaryEntryDTO?
+}
+
+struct DiaryUploadSignResponse: Decodable {
+  let bucket: String
+  let objectPath: String
+  let signedUploadUrl: String
+  let token: String?
+  let contentType: String
+}
+
+struct DiaryUploadResponse: Decodable {
+  let bucket: String
+  let objectPath: String
+  let contentType: String
+  let sizeBytes: Int
 }
 
 struct TimelineSegmentDTO: Decodable {
@@ -230,6 +283,174 @@ enum APIClient {
     return try jsonDecoder.decode(DiaryTimelineResponse.self, from: data)
   }
 
+  static func getDiaryEntries(
+    session: Session,
+    pairId: UUID,
+    from: String?,
+    to: String?
+  ) async throws -> [DiaryEntryDTO] {
+    var query: [String] = []
+    if let from, !from.isEmpty { query.append("from=\(from)") }
+    if let to, !to.isEmpty { query.append("to=\(to)") }
+    let qs = query.isEmpty ? "" : "?\(query.joined(separator: "&"))"
+    let data = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-entries\(qs)",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    let decoded = try jsonDecoder.decode(DiaryEntriesListResponse.self, from: data)
+    return decoded.diaryEntries
+  }
+
+  static func getDiaryEntryDetail(
+    session: Session,
+    pairId: UUID,
+    date: String
+  ) async throws -> DiaryEntryDetailResponse {
+    let encodedDate = date.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? date
+    let data = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-entry-detail?date=\(encodedDate)",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(DiaryEntryDetailResponse.self, from: data)
+  }
+
+  static func createDiaryEntry(
+    session: Session,
+    pairId: UUID,
+    body: DiaryEntryUpsertBody
+  ) async throws -> DiaryEntryDTO {
+    let data = try jsonEncoder.encode(body)
+    let response = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-entries",
+      method: "POST",
+      session: session,
+      body: data
+    )
+    return try jsonDecoder.decode(DiaryEntryResponse.self, from: response).diaryEntry
+  }
+
+  static func patchDiaryEntry(
+    session: Session,
+    pairId: UUID,
+    entryId: UUID,
+    body: DiaryEntryUpsertBody
+  ) async throws -> DiaryEntryDTO {
+    let data = try jsonEncoder.encode(body)
+    let response = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-entries/\(entryId.uuidString.lowercased())",
+      method: "PATCH",
+      session: session,
+      body: data
+    )
+    return try jsonDecoder.decode(DiaryEntryResponse.self, from: response).diaryEntry
+  }
+
+  static func signDiaryUpload(
+    session: Session,
+    pairId: UUID,
+    kind: String,
+    contentType: String,
+    fileExt: String,
+    entryDate: String
+  ) async throws -> DiaryUploadSignResponse {
+    let payload = DiaryUploadSignBody(
+      kind: kind,
+      contentType: contentType,
+      fileExt: fileExt,
+      entryDate: entryDate
+    )
+    let data = try jsonEncoder.encode(payload)
+    let response = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/diary-uploads/sign",
+      method: "POST",
+      session: session,
+      body: data
+    )
+    return try jsonDecoder.decode(DiaryUploadSignResponse.self, from: response)
+  }
+
+  static func uploadDiaryImage(
+    session: Session,
+    pairId: UUID,
+    kind: String,
+    entryDate: String,
+    data: Data,
+    fileName: String = "upload.jpg",
+    contentType: String = "image/jpeg"
+  ) async throws -> DiaryUploadResponse {
+    let base = AppConfig.apiBaseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard let url = URL(
+      string: "\(base)/api/pairs/\(pairId.uuidString.lowercased())/diary-uploads"
+    ) else { throw APIClientError.invalidURL }
+
+    let boundary = "Boundary-\(UUID().uuidString)"
+    var body = Data()
+    func appendString(_ value: String) {
+      body.append(Data(value.utf8))
+    }
+
+    appendString("--\(boundary)\r\n")
+    appendString("Content-Disposition: form-data; name=\"kind\"\r\n\r\n")
+    appendString("\(kind)\r\n")
+
+    appendString("--\(boundary)\r\n")
+    appendString("Content-Disposition: form-data; name=\"entryDate\"\r\n\r\n")
+    appendString("\(entryDate)\r\n")
+
+    appendString("--\(boundary)\r\n")
+    appendString("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n")
+    appendString("Content-Type: \(contentType)\r\n\r\n")
+    body.append(data)
+    appendString("\r\n")
+    appendString("--\(boundary)--\r\n")
+
+    var req = URLRequest(url: url)
+    req.cachePolicy = .reloadIgnoringLocalCacheData
+    req.httpMethod = "POST"
+    req.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+    req.setValue("application/json", forHTTPHeaderField: "Accept")
+    req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+    req.httpBody = body
+
+    let (responseData, response) = try await URLSession.shared.data(for: req)
+    guard let http = response as? HTTPURLResponse else {
+      throw APIClientError.http(-1, nil)
+    }
+    guard (200 ... 299).contains(http.statusCode) else {
+      let msg = String(data: responseData, encoding: .utf8)
+      if shouldPostSessionInvalid(http.statusCode, body: msg) {
+        NotificationCenter.default.post(name: .gammySessionInvalid, object: nil)
+      }
+      throw APIClientError.http(http.statusCode, msg)
+    }
+
+    return try jsonDecoder.decode(DiaryUploadResponse.self, from: responseData)
+  }
+
+  static func uploadSignedBinary(
+    urlString: String,
+    data: Data,
+    contentType: String
+  ) async throws {
+    guard let url = URL(string: urlString) else { throw APIClientError.invalidURL }
+    var req = URLRequest(url: url)
+    req.httpMethod = "PUT"
+    req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+    req.httpBody = data
+
+    let (_, response) = try await URLSession.shared.data(for: req)
+    guard let http = response as? HTTPURLResponse else {
+      throw APIClientError.http(-1, nil)
+    }
+    guard (200 ... 299).contains(http.statusCode) else {
+      throw APIClientError.http(http.statusCode, "Signed upload failed")
+    }
+  }
+
   struct MilestoneInput: Encodable {
     let milestoneType: String
     let occurredOn: String
@@ -245,6 +466,24 @@ enum APIClient {
     let revealTiming: String?
     let revealDelayDays: Int?
     let completePrefs: Bool
+  }
+
+  struct DiaryEntryUpsertBody: Encodable {
+    let entryDate: String
+    let moodScore: Int?
+    let photoDailyUrls: [String]
+    let photoFoodUrls: [String]
+    let photoOutfitUrls: [String]
+    let journalHighlight: String?
+    let journalLowlight: String?
+    let spotifyTrackUrl: String?
+  }
+
+  private struct DiaryUploadSignBody: Encodable {
+    let kind: String
+    let contentType: String
+    let fileExt: String
+    let entryDate: String
   }
 
   private struct AcceptInviteBody: Encodable {

@@ -38,15 +38,13 @@ struct AccountProfileView: View {
           Task { await auth.signOut() }
         } label: {
           Text(String(localized: "Sign out"))
-            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(GammyTheme.primary)
+        .buttonStyle(GammyPrimaryButtonStyle())
         .disabled(auth.isBusy)
       }
       .padding(24)
     }
-    .background(GammyTheme.surface)
+    .gammyGlassBackground()
     .navigationTitle(String(localized: "Account"))
     .navigationBarTitleDisplayMode(.inline)
   }
@@ -70,10 +68,6 @@ struct AccountProfileView: View {
         .foregroundStyle(GammyTheme.onSurface)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(16)
-    .background(
-      RoundedRectangle(cornerRadius: 14, style: .continuous)
-        .fill(GammyTheme.surfaceContainerHigh.opacity(0.85))
-    )
+    .gammyCard()
   }
 }

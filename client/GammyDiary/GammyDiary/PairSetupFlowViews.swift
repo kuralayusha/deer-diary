@@ -29,6 +29,7 @@ struct PairSetupContainerView: View {
         EmptyView()
       }
     }
+    .animation(.spring(response: 0.42, dampingFraction: 0.88), value: phase)
   }
 }
 
@@ -39,9 +40,9 @@ private struct PairSetupLobbyView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
+      VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
         Text(String(localized: "You’re paired"))
-          .font(.title2.weight(.semibold))
+          .font(GammyTheme.Typography.title)
 
         Text(pairNamesLine)
           .font(.title3)
@@ -53,21 +54,23 @@ private struct PairSetupLobbyView: View {
               "The person who sent the invite finishes a short setup so your shared diary can start."
           )
         )
-        .font(.body)
-        .foregroundStyle(.secondary)
+        .font(GammyTheme.Typography.body)
+        .foregroundStyle(GammyTheme.onSurfaceVariant)
 
         if activePair.isOwner {
           Button(String(localized: "Complete pair setup")) {
+            GammyFeedback.stepChanged()
             onOwnerContinue()
           }
-          .buttonStyle(.borderedProminent)
-          .tint(GammyTheme.primary)
+          .buttonStyle(GammyPrimaryButtonStyle())
+          .accessibilityHint(String(localized: "Starts setup steps"))
         }
       }
-      .padding(24)
+      .gammyCard()
+      .padding(GammyTheme.Spacing.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .background(GammyTheme.surface)
+    .gammyGlassBackground()
     .navigationTitle(String(localized: "Pair setup"))
     .navigationBarTitleDisplayMode(.inline)
   }
@@ -85,6 +88,22 @@ private extension String {
   }
 }
 
+private struct PairSetupProgressView: View {
+  let current: Int
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(String(localized: "Setup progress"))
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(GammyTheme.onSurfaceVariant)
+      ProgressView(value: Double(current), total: 2)
+        .tint(GammyTheme.primary)
+        .accessibilityLabel(String(localized: "Pair setup progress"))
+        .accessibilityValue(String(localized: "Step \(current) of 2"))
+    }
+  }
+}
+
 private struct OwnerMilestoneSetupView: View {
   let session: Session
   let pairId: UUID
@@ -98,19 +117,24 @@ private struct OwnerMilestoneSetupView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: GammyTheme.Spacing.xl) {
+        PairSetupProgressView(current: 1)
         Text(String(localized: "Relationship milestones"))
-          .font(.title2.weight(.semibold))
+          .font(GammyTheme.Typography.section)
 
         Text(String(localized: "Relationship start"))
           .font(.headline)
         DatePicker("", selection: $relationshipStart, displayedComponents: .date)
           .labelsHidden()
+          .datePickerStyle(.graphical)
+          .padding(.top, -8)
 
         Text(String(localized: "Anniversary"))
           .font(.headline)
         DatePicker("", selection: $anniversary, displayedComponents: .date)
           .labelsHidden()
+          .datePickerStyle(.graphical)
+          .padding(.top, -8)
 
         if let errorMessage {
           Text(errorMessage).foregroundStyle(GammyTheme.error)
@@ -119,13 +143,13 @@ private struct OwnerMilestoneSetupView: View {
         Button(String(localized: "Continue")) {
           Task { await submit() }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(GammyTheme.primary)
+        .buttonStyle(GammyPrimaryButtonStyle())
         .disabled(isBusy)
       }
-      .padding(24)
+      .gammyCard()
+      .padding(GammyTheme.Spacing.xl)
     }
-    .background(GammyTheme.surface)
+    .gammyGlassBackground()
     .navigationTitle(String(localized: "Step 1 of 2"))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -146,6 +170,7 @@ private struct OwnerMilestoneSetupView: View {
     ]
     do {
       try await APIClient.postPairMilestonesSetup(session: session, pairId: pairId, milestones: milestones)
+      GammyFeedback.stepChanged()
       onFinished()
     } catch {
       errorMessage = error.localizedDescription
@@ -185,9 +210,10 @@ private struct OwnerDiaryPrefsSetupView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: GammyTheme.Spacing.xl) {
+        PairSetupProgressView(current: 2)
         Text(String(localized: "Diary preferences"))
-          .font(.title2.weight(.semibold))
+          .font(GammyTheme.Typography.section)
 
         Text(String(localized: "Default timezone"))
           .font(.headline)
@@ -207,8 +233,18 @@ private struct OwnerDiaryPrefsSetupView: View {
         }
         .pickerStyle(.menu)
 
-        Stepper(value: $revealDelayDays, in: 0 ... 60) {
-          Text(String(localized: "Days before mutual read (0 = off)"))
+        Stepper(value: $revealDelayDays, in: 0 ... 60, step: 1) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "Days before mutual read (0 = off)"))
+            Text("\(revealDelayDays) \(String(localized: "days"))")
+              .font(.caption)
+              .foregroundStyle(GammyTheme.onSurfaceVariant)
+          }
+        }
+        .accessibilityLabel(String(localized: "Reveal delay"))
+        .accessibilityValue(Text("\(revealDelayDays)"))
+        .onChange(of: revealDelayDays) { _, _ in
+          GammyFeedback.stepChanged()
         }
 
         if let errorMessage {
@@ -218,13 +254,13 @@ private struct OwnerDiaryPrefsSetupView: View {
         Button(String(localized: "Finish setup")) {
           Task { await submit() }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(GammyTheme.primary)
+        .buttonStyle(GammyPrimaryButtonStyle())
         .disabled(isBusy)
       }
-      .padding(24)
+      .gammyCard()
+      .padding(GammyTheme.Spacing.xl)
     }
-    .background(GammyTheme.surface)
+    .gammyGlassBackground()
     .navigationTitle(String(localized: "Step 2 of 2"))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -248,6 +284,7 @@ private struct OwnerDiaryPrefsSetupView: View {
         revealDelayDays: revealDelayDays,
         completePrefs: true
       )
+      GammyFeedback.completed()
       onFinished()
     } catch {
       errorMessage = error.localizedDescription
@@ -269,4 +306,5 @@ private struct OwnerDiaryPrefsSetupView: View {
     }
     return out
   }()
+
 }

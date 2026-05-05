@@ -22,11 +22,11 @@ struct AuthView: View {
   @State private var appleRawNonce: String?
 
   var body: some View {
-    VStack(spacing: 10) {
+    VStack(spacing: GammyTheme.Spacing.lg) {
       Text(String(localized: "Gammy Diary"))
-        .font(.system(size: 22, weight: .semibold, design: .rounded))
+        .font(GammyTheme.Typography.hero)
         .foregroundStyle(GammyTheme.onSurface)
-        .padding(.bottom, 4)
+        .padding(.bottom, GammyTheme.Spacing.xs)
 
       Picker(String(localized: "Account mode"), selection: $emailMode) {
         ForEach(EmailAuthMode.allCases, id: \.rawValue) { mode in
@@ -41,24 +41,16 @@ struct AuthView: View {
         .keyboardType(.emailAddress)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.9)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(GammyTheme.outlineVariant))
+        .gammyInputField()
 
       SecureField(String(localized: "Password"), text: $password)
         .textContentType(emailMode == .signIn ? .password : .newPassword)
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.9)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(GammyTheme.outlineVariant))
+        .gammyInputField()
 
       Button(action: emailPrimaryAction) {
         Text(emailMode == .signIn ? String(localized: "Continue") : String(localized: "Register"))
-          .font(.body.weight(.semibold))
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, 10)
       }
-      .buttonStyle(.borderedProminent)
-      .tint(GammyTheme.primary)
+      .buttonStyle(GammyPrimaryButtonStyle())
       .disabled(auth.isBusy || email.isEmpty || password.isEmpty)
 
       if let msg = auth.errorMessage, !msg.isEmpty {
@@ -97,18 +89,16 @@ struct AuthView: View {
           Text(String(localized: "Continue with Google"))
             .font(.body.weight(.semibold))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
       }
-      .buttonStyle(.bordered)
-      .tint(GammyTheme.onSurface)
+      .buttonStyle(GammySecondaryButtonStyle())
       .disabled(auth.isBusy)
 
       Spacer(minLength: 0)
     }
-    .padding(16)
+    .gammyCard()
+    .padding(GammyTheme.Spacing.xl)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .background(GammyTheme.surface.ignoresSafeArea())
+    .gammyGlassBackground()
   }
 
   private func emailPrimaryAction() {

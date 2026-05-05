@@ -11,6 +11,7 @@ struct OnboardingFlowView: View {
   @State private var displayName: String
   @State private var isBusy = false
   @State private var errorMessage: String?
+  @FocusState private var isNameFocused: Bool
 
   init(session: Session, initialDisplayName: String, onFinished: @escaping () async -> Void) {
     self.session = session
@@ -22,10 +23,17 @@ struct OnboardingFlowView: View {
   var body: some View {
     NavigationStack {
       VStack(spacing: 0) {
-        ProgressView(value: Double(step + 1), total: 3)
-          .tint(GammyTheme.primary)
-          .padding(.horizontal, 24)
-          .padding(.top, 12)
+        VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
+          Text(String(localized: "Step \(step + 1) of 3"))
+            .font(GammyTheme.Typography.footnote.weight(.semibold))
+            .foregroundStyle(GammyTheme.onSurfaceVariant)
+          ProgressView(value: Double(step + 1), total: 3)
+            .tint(GammyTheme.primary)
+            .accessibilityLabel(String(localized: "Profile setup progress"))
+            .accessibilityValue(String(localized: "Step \(step + 1) of 3"))
+        }
+        .padding(.horizontal, GammyTheme.Spacing.xl)
+        .padding(.top, GammyTheme.Spacing.sm)
 
         Group {
           switch step {
@@ -34,13 +42,16 @@ struct OnboardingFlowView: View {
           default: photoStep
           }
         }
+        .id(step)
+        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.horizontal, 20)
-        .padding(.top, 24)
+        .padding(.horizontal, GammyTheme.Spacing.lg)
+        .padding(.top, GammyTheme.Spacing.xl)
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: step)
 
         if let errorMessage {
           Text(errorMessage)
-            .font(.footnote)
+            .font(GammyTheme.Typography.footnote)
             .foregroundStyle(GammyTheme.error)
             .multilineTextAlignment(.center)
             .padding(.horizontal)
@@ -52,51 +63,52 @@ struct OnboardingFlowView: View {
               .tint(.white)
           } else {
             Text(step < 2 ? String(localized: "Next") : String(localized: "Finish"))
-              .font(.body.weight(.semibold))
           }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(GammyTheme.primary)
+        .buttonStyle(GammyPrimaryButtonStyle())
         .disabled(isBusy)
-        .padding(24)
+        .padding(GammyTheme.Spacing.xl)
       }
-      .background(GammyTheme.surface)
+      .gammyGlassBackground()
       .navigationTitle(String(localized: "Set up your profile"))
       .navigationBarTitleDisplayMode(.inline)
     }
   }
 
   private var languageStep: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
       Text(String(localized: "Language"))
-        .font(.title3.weight(.semibold))
+        .font(GammyTheme.Typography.section)
       Text(String(localized: "English is available for now."))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(GammyTheme.onSurfaceVariant)
       Picker(String(localized: "Language"), selection: .constant("en")) {
         Text(String(localized: "English")).tag("en")
       }
       .pickerStyle(.inline)
       .disabled(true)
     }
+    .gammyCard()
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var nameStep: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
       Text(String(localized: "Display name"))
-        .font(.title3.weight(.semibold))
+        .font(GammyTheme.Typography.section)
       TextField(String(localized: "Your name"), text: $displayName)
-        .textFieldStyle(.roundedBorder)
+        .focused($isNameFocused)
+        .gammyInputField()
         .textContentType(.name)
         .autocorrectionDisabled()
     }
+    .gammyCard()
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var photoStep: some View {
-    VStack(spacing: 20) {
+    VStack(spacing: GammyTheme.Spacing.lg) {
       Text(String(localized: "Profile photo"))
-        .font(.title3.weight(.semibold))
+        .font(GammyTheme.Typography.section)
         .frame(maxWidth: .infinity, alignment: .leading)
 
       Circle()
@@ -110,10 +122,10 @@ struct OnboardingFlowView: View {
 
       VStack(spacing: 10) {
         Button(String(localized: "Edit")) {}
-          .buttonStyle(.bordered)
+          .buttonStyle(GammySecondaryButtonStyle())
           .disabled(true)
         Button(String(localized: "Choose new photo")) {}
-          .buttonStyle(.bordered)
+          .buttonStyle(GammySecondaryButtonStyle())
           .disabled(true)
       }
       .padding(.top, 8)
@@ -123,6 +135,7 @@ struct OnboardingFlowView: View {
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
     }
+    .gammyCard()
   }
 
   @MainActor
@@ -144,7 +157,10 @@ struct OnboardingFlowView: View {
         await onFinished()
         return
       }
-      step += 1
+      withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+        step += 1
+      }
+      GammyFeedback.stepChanged()
     } catch {
       errorMessage = error.localizedDescription
     }
