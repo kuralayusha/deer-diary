@@ -15,6 +15,7 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ pairId: string }> },
 ) {
+  const requestStartedAt = Date.now();
   const auth = await getAuthContext(request);
   if (!auth.ok) return jsonError(auth.status, auth.message);
 
@@ -48,11 +49,30 @@ export async function POST(
 
   try {
     const inputBuffer = Buffer.from(await file.arrayBuffer());
+    console.info("[diary-upload] received", {
+      pairId,
+      userId: auth.ctx.user.id,
+      kind,
+      entryDate,
+      fileName: file.name,
+      inputContentType: file.type || "unknown",
+      inputBytes: inputBuffer.byteLength,
+    });
+
     const outputBuffer = await sharp(inputBuffer)
       .rotate()
       .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 72, mozjpeg: true })
+      .jpeg({ quality: 68, mozjpeg: true })
       .toBuffer();
+
+    console.info("[diary-upload] compressed", {
+      pairId,
+      userId: auth.ctx.user.id,
+      kind,
+      inputBytes: inputBuffer.byteLength,
+      outputBytes: outputBuffer.byteLength,
+      compressionRatio: Number((outputBuffer.byteLength / inputBuffer.byteLength).toFixed(4)),
+    });
 
     const objectPath = `pairs/${pairId}/users/${auth.ctx.user.id}/${entryDate}/${kind}-${randomUUID()}.jpg`;
     const admin = createServiceRoleClient();
@@ -62,8 +82,23 @@ export async function POST(
     });
 
     if (error) {
+      console.error("[diary-upload] storage upload failed", {
+        pairId,
+        userId: auth.ctx.user.id,
+        kind,
+        objectPath,
+        message: error.message,
+      });
       return jsonError(500, error.message);
     }
+
+    console.info("[diary-upload] completed", {
+      pairId,
+      userId: auth.ctx.user.id,
+      kind,
+      objectPath,
+      elapsedMs: Date.now() - requestStartedAt,
+    });
 
     return jsonOk({
       bucket: bucketName,
