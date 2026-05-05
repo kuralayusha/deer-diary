@@ -26,6 +26,7 @@ export async function GET(
   if (!auth.ok) return jsonError(auth.status, auth.message);
 
   const { pairId, entryId } = await context.params;
+  if (entryId === "detail") return jsonError(404, "Diary entry not found");
   const pair = await getPairForMember(
     auth.ctx.supabase,
     pairId,
@@ -54,6 +55,7 @@ export async function PATCH(
   if (!auth.ok) return jsonError(auth.status, auth.message);
 
   const { pairId, entryId } = await context.params;
+  if (entryId === "detail") return jsonError(404, "Diary entry not found");
   const pair = await getPairForMember(
     auth.ctx.supabase,
     pairId,
@@ -146,6 +148,7 @@ export async function DELETE(
   if (!auth.ok) return jsonError(auth.status, auth.message);
 
   const { pairId, entryId } = await context.params;
+  if (entryId === "detail") return jsonError(404, "Diary entry not found");
   const pair = await getPairForMember(
     auth.ctx.supabase,
     pairId,
