@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 
 export type PairRow = {
   id: string;
@@ -16,14 +17,24 @@ export async function getPairForMember(
   pairId: string,
   userId: string,
 ): Promise<PairRow | null> {
-  const { data, error } = await supabase
-    .from("pairs")
-    .select("*")
-    .eq("id", pairId)
-    .maybeSingle();
+  const queryPair = async (client: SupabaseClient): Promise<PairRow | null> => {
+    const { data, error } = await client
+      .from("pairs")
+      .select("*")
+      .eq("id", pairId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as PairRow;
+  };
 
-  if (error || !data) return null;
-  const row = data as PairRow;
+  let row = await queryPair(supabase);
+  if (!row) {
+    // Some environments enable RLS on `pairs` without member SELECT policy yet.
+    // Fallback to service role for membership verification to avoid false 404s.
+    row = await queryPair(createServiceRoleClient());
+  }
+  if (!row) return null;
+
   if (row.user_a_id !== userId && row.user_b_id !== userId) return null;
   return row;
 }
