@@ -16,6 +16,7 @@ export async function POST(
   context: { params: Promise<{ pairId: string }> },
 ) {
   const requestStartedAt = Date.now();
+  const declaredContentLength = request.headers.get("content-length");
   const auth = await getAuthContext(request);
   if (!auth.ok) return jsonError(auth.status, auth.message);
 
@@ -54,6 +55,7 @@ export async function POST(
       userId: auth.ctx.user.id,
       kind,
       entryDate,
+      declaredContentLength: declaredContentLength ?? "unknown",
       fileName: file.name,
       inputContentType: file.type || "unknown",
       inputBytes: inputBuffer.byteLength,
