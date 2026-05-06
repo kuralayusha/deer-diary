@@ -5,6 +5,7 @@ import SwiftUI
 struct GammyAppChrome<Content: View>: View {
   private enum BottomTab: Hashable {
     case home
+    case diary
     case create
   }
 
@@ -20,8 +21,11 @@ struct GammyAppChrome<Content: View>: View {
       Group {
         if let activePair = root.activePair, activePair.pairSetupComplete {
           TabView(selection: $selectedTab) {
-              
             Tab(String(localized: "Home"), systemImage: "house.fill", value: .home) {
+              DashboardHomeView()
+            }
+
+            Tab(String(localized: "Dear Diary"), systemImage: "book.pages", value: .diary) {
               content()
             }
 
@@ -34,7 +38,7 @@ struct GammyAppChrome<Content: View>: View {
             guard newValue == .create else { return }
             GammyFeedback.stepChanged()
             shouldPushCreateFlow = true
-            selectedTab = .home
+            selectedTab = .diary
           }
           .navigationDestination(isPresented: $shouldPushCreateFlow) {
             if let session = auth.session {

@@ -66,6 +66,7 @@ struct DiaryTimelineResponse: Decodable {
   let viewerUserId: UUID
   let userAId: UUID
   let userBId: UUID
+  let viewerIanaTimezone: String?
 }
 
 struct DiaryEntryDTO: Decodable {
@@ -138,8 +139,19 @@ struct TimelineSegmentDTO: Decodable {
 
   var segmentId: String {
     switch kind {
-    case "day": return "day-\(date ?? "")"
+    case "day":
+      return [
+        "day",
+        date ?? "",
+        sideASubmitted == true ? "a1" : "a0",
+        sideBSubmitted == true ? "b1" : "b0",
+        canOpen == true ? "open1" : "open0",
+        lockReason ?? "none",
+        countdownSeconds.map(String.init) ?? "nocountdown",
+      ].joined(separator: "-")
     case "gap": return "gap-\(fromDate ?? "")-\(toDate ?? "")"
+    case "gap_collapsed":
+      return "gap-collapsed-\(fromDate ?? "")-\(toDate ?? "")-\(gapDays.map(String.init) ?? "0")"
     default: return "\(kind)-\(date ?? fromDate ?? "")"
     }
   }

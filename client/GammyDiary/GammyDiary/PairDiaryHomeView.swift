@@ -3,12 +3,24 @@ import Supabase
 
 /// Pair kurulumu bittikten sonra: kart zaman çizelgesi.
 struct PairDiaryHomeView: View {
-  let session: Session
+  let session: Session?
   let pairId: UUID
 
   @State private var timeline: DiaryTimelineResponse?
   @State private var loadError: String?
   @State private var isLoading = true
+
+  init(session: Session, pairId: UUID) {
+    self.session = session
+    self.pairId = pairId
+  }
+
+  init(previewTimeline: DiaryTimelineResponse, pairId: UUID = UUID()) {
+    self.session = nil
+    self.pairId = pairId
+    _timeline = State(initialValue: previewTimeline)
+    _isLoading = State(initialValue: false)
+  }
 
   var body: some View {
     ScrollView {
@@ -25,7 +37,7 @@ struct PairDiaryHomeView: View {
           .buttonStyle(GammyPrimaryButtonStyle())
         } else if let timeline {
           ForEach(timeline.segments, id: \.segmentId) { seg in
-            timelineCard(seg: seg, timeline: timeline)
+            timelineCard(seg: seg)
           }
         } else {
           Text(String(localized: "No timeline data"))
@@ -35,14 +47,22 @@ struct PairDiaryHomeView: View {
       .padding(GammyTheme.Spacing.md)
     }
     .gammyGlassBackground()
-    .task { await load() }
+    .task {
+      guard AppConfig.shouldEnableLiveServices else { return }
+      await load()
+    }
     .onReceive(NotificationCenter.default.publisher(for: .gammyTimelineNeedsRefresh)) { _ in
+      guard AppConfig.shouldEnableLiveServices else { return }
       Task { await load() }
     }
   }
 
   @MainActor
   private func load() async {
+    guard let session else {
+      isLoading = false
+      return
+    }
     isLoading = true
     loadError = nil
     defer { isLoading = false }
@@ -54,81 +74,521 @@ struct PairDiaryHomeView: View {
   }
 
   @ViewBuilder
-  private func timelineCard(seg: TimelineSegmentDTO, timeline: DiaryTimelineResponse) -> some View {
+  private func timelineCard(seg: TimelineSegmentDTO) -> some View {
     switch seg.kind {
     case "day":
-      dayCard(seg: seg, timeline: timeline)
+      dayCard(seg: seg)
     case "gap":
       gapCard(seg: seg)
+    case "gap_collapsed":
+      gapCollapsedCard(seg: seg)
     default:
       EmptyView()
     }
   }
 
-  private func dayCard(seg: TimelineSegmentDTO, timeline: DiaryTimelineResponse) -> some View {
-    let dateLabel = seg.date ?? "—"
+  private func dayCard(seg: TimelineSegmentDTO) -> some View {
+    let rawDate = seg.date ?? ""
+    let dateLabel = rawDate.isEmpty ? "—" : Self.displayDate(rawDate)
     let canOpen = seg.canOpen ?? false
     let sideA = seg.sideASubmitted ?? false
     let sideB = seg.sideBSubmitted ?? false
+    let viewerTimeZone = resolvedViewerTimeZone()
+    let visual = dayCardVisual(
+      seg: seg,
+      rawDate: rawDate,
+      viewerTimeZone: viewerTimeZone,
+      canOpen: canOpen,
+      sideA: sideA,
+      sideB: sideB
+    )
 
-    return VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .center, spacing: 12) {
-        tickCircle(filled: sideA)
-        Spacer(minLength: 8)
-        Text(dateLabel)
-          .font(.headline)
-          .multilineTextAlignment(.center)
-        Spacer(minLength: 8)
-        tickCircle(filled: sideB)
-      }
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top, spacing: 12) {
+        Image(systemName: visual.leadingIcon)
+          .font(.system(size: 18, weight: .semibold))
+          .foregroundStyle(visual.iconColor)
+          .frame(width: 36, height: 36)
+          .background(
+            Circle()
+              .fill(visual.iconBackground.opacity(0.2))
+          )
 
-      if let sec = seg.countdownSeconds, sec > 0, seg.lockReason == "delayed_reveal" {
-        Text("Unlocks in \(Self.formatCountdown(sec))")
-          .font(.caption.weight(.medium))
-          .foregroundStyle(GammyTheme.primary)
-          .frame(maxWidth: .infinity)
-      }
-
-      if !canOpen, seg.lockReason == "missing_own_entry" {
-        Text(String(localized: "You didn’t submit that day — you can’t open this entry yet."))
-          .font(.caption)
-          .foregroundStyle(GammyTheme.onSurfaceVariant)
-      }
-
-      if canOpen {
-        NavigationLink {
-          EntryDetailView(session: session, pairId: pairId, date: dateLabel)
-        } label: {
-          Text(String(localized: "Open"))
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(dateLabel)
+            .font(.headline)
+            .foregroundStyle(GammyTheme.onSurface)
+          Text(visual.title)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(GammyTheme.onSurfaceVariant)
+          Text(visual.subtitle)
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .buttonStyle(GammySecondaryButtonStyle())
+
+        Spacer(minLength: 4)
+
+        HStack(spacing: 6) {
+          tickCircle(filled: sideA)
+          tickCircle(filled: sideB)
+        }
       }
+
+      if visual.showYesterdayWarning {
+        if let warningCTA = visual.warningCTA {
+          Button {
+            sendPartnerNudge(for: seg)
+          } label: {
+            Label {
+              Text(warningCTA)
+                .font(.caption.weight(.semibold))
+            } icon: {
+              Image(systemName: "bell.badge")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(visual.warningColor)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+              RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(visual.warningBackground)
+            )
+          }
+          .buttonStyle(.plain)
+        } else {
+          Label {
+            Text(String(localized: "Final chance to complete yesterday."))
+              .font(.caption.weight(.semibold))
+          } icon: {
+            Image(systemName: "clock.badge.exclamationmark")
+          }
+          .foregroundStyle(visual.warningColor)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 6)
+          .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .fill(visual.warningBackground)
+          )
+        }
+      }
+
+      actionRow(
+        cta: visual.cta,
+        canOpen: canOpen,
+        dateLabel: rawDate
+      )
+      .opacity(visual.isEnabled ? 1 : 0.7)
     }
-    .gammyCard()
-    .opacity(canOpen ? 1 : 0.85)
+    .padding(14)
+    .background(
+      RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .fill(visual.background)
+        .overlay(
+          RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .stroke(visual.border, lineWidth: 1)
+        )
+    )
+    .shadow(color: visual.shadow.opacity(0.18), radius: 16, x: 0, y: 8)
+    .opacity(visual.isEnabled ? 1 : 0.86)
+  }
+
+  @ViewBuilder
+  private func actionRow(cta: String, canOpen: Bool, dateLabel: String) -> some View {
+    if canOpen, let session {
+      NavigationLink {
+        EntryDetailView(session: session, pairId: pairId, date: dateLabel)
+      } label: {
+        HStack(spacing: 8) {
+          Text(cta)
+            .font(.subheadline.weight(.semibold))
+          Spacer()
+          Image(systemName: "chevron.right")
+            .font(.caption.weight(.bold))
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(.white.opacity(0.35))
+        )
+      }
+      .buttonStyle(.plain)
+    } else {
+      HStack(spacing: 8) {
+        Text(cta)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.secondary)
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.caption.weight(.bold))
+          .foregroundStyle(.tertiary)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 10)
+      .background(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .fill(.white.opacity(0.18))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(Color.white.opacity(0.3), lineWidth: 1)
+      )
+      .allowsHitTesting(false)
+      .accessibilityHint(String(localized: "This action is currently unavailable."))
+    }
+  }
+
+  private func dayCardVisual(
+    seg: TimelineSegmentDTO,
+    rawDate: String,
+    viewerTimeZone: TimeZone,
+    canOpen: Bool,
+    sideA: Bool,
+    sideB: Bool
+  ) -> DayCardVisual {
+    let isToday = Self.isToday(rawDate, in: viewerTimeZone)
+    let isYesterday = Self.isYesterday(rawDate, in: viewerTimeZone)
+    if sideA && sideB {
+      return DayCardVisual(
+        title: isToday ? String(localized: "Today") : (isYesterday ? String(localized: "Yesterday") : String(localized: "Completed")),
+        subtitle: isYesterday
+          ? String(localized: "You showed up for each other, that's everything.")
+          : String(localized: "Ready! You can open this diary together."),
+        cta: String(localized: "Open diary"),
+        leadingIcon: "checkmark.seal.fill",
+        iconColor: Color(red: 0.21, green: 0.62, blue: 0.39),
+        iconBackground: Color(red: 0.74, green: 0.9, blue: 0.79),
+        background: Color.white.opacity(0.5),
+        border: Color.white.opacity(0.62),
+        shadow: Color(red: 0.21, green: 0.62, blue: 0.39),
+        showYesterdayWarning: false,
+        warningColor: .clear,
+        warningBackground: .clear,
+        warningCTA: nil,
+        isEnabled: true
+      )
+    }
+
+    if isToday {
+      if !sideA && !sideB {
+        return DayCardVisual(
+          title: String(localized: "Today"),
+          subtitle: String(localized: "No one has written yet. Take the first step ✨"),
+          cta: String(localized: "Write your daily diary"),
+          leadingIcon: "square.and.pencil",
+          iconColor: GammyTheme.primary,
+          iconBackground: GammyTheme.primary.opacity(0.35),
+          background: Color.white.opacity(0.5),
+          border: GammyTheme.primary.opacity(0.32),
+          shadow: GammyTheme.primary,
+          showYesterdayWarning: false,
+          warningColor: .clear,
+          warningBackground: .clear,
+          warningCTA: nil,
+          isEnabled: true
+        )
+      }
+
+      if sideA && !sideB {
+        return DayCardVisual(
+          title: String(localized: "Today"),
+          subtitle: String(localized: "You wrote. Now waiting for your partner 💭"),
+          cta: String(localized: "View your daily diary"),
+          leadingIcon: "checkmark.circle.fill",
+          iconColor: Color(red: 0.22, green: 0.6, blue: 0.4),
+          iconBackground: Color(red: 0.78, green: 0.92, blue: 0.83),
+          background: Color.white.opacity(0.44),
+          border: Color.white.opacity(0.62),
+          shadow: Color.black,
+          showYesterdayWarning: false,
+          warningColor: .clear,
+          warningBackground: .clear,
+          warningCTA: nil,
+          isEnabled: canOpen
+        )
+      }
+
+      return DayCardVisual(
+        title: String(localized: "Today"),
+        subtitle: String(localized: "Your partner wrote today. Add yours to unlock together ✨"),
+        cta: String(localized: "Add your daily diary"),
+        leadingIcon: "sparkles",
+        iconColor: Color(red: 0.49, green: 0.35, blue: 0.78),
+        iconBackground: Color(red: 0.9, green: 0.84, blue: 0.98),
+        background: Color.white.opacity(0.48),
+        border: Color(red: 0.7, green: 0.6, blue: 0.92).opacity(0.55),
+        shadow: Color(red: 0.54, green: 0.42, blue: 0.82),
+        showYesterdayWarning: false,
+        warningColor: .clear,
+        warningBackground: .clear,
+        warningCTA: nil,
+        isEnabled: true
+      )
+    }
+
+    if isYesterday {
+      let urgentIconColor = Color(red: 0.9, green: 0.34, blue: 0.2)
+      let urgentIconBackground = Color(red: 1.0, green: 0.84, blue: 0.74)
+      let urgentCardBackground = Color(red: 1.0, green: 0.96, blue: 0.92)
+      let urgentCardBorder = Color(red: 0.97, green: 0.68, blue: 0.55)
+      let urgentCardShadow = Color(red: 0.9, green: 0.42, blue: 0.24)
+      let urgentWarningColor = Color(red: 0.88, green: 0.3, blue: 0.17)
+      let urgentWarningBackground = Color(red: 1.0, green: 0.89, blue: 0.82)
+
+      if !sideA && !sideB {
+        return DayCardVisual(
+          title: String(localized: "Yesterday"),
+          subtitle: String(localized: "No one wrote yet. Today is your last chance ⏳"),
+          cta: String(localized: "Write your daily diary"),
+          leadingIcon: "exclamationmark.triangle.fill",
+          iconColor: urgentIconColor,
+          iconBackground: urgentIconBackground,
+          background: urgentCardBackground,
+          border: urgentCardBorder,
+          shadow: urgentCardShadow,
+          showYesterdayWarning: true,
+          warningColor: urgentWarningColor,
+          warningBackground: urgentWarningBackground,
+          warningCTA: nil,
+          isEnabled: true
+        )
+      }
+
+      if sideA && !sideB {
+        return DayCardVisual(
+          title: String(localized: "Yesterday"),
+          subtitle: String(localized: "You wrote. Final day for your partner to complete ⏳"),
+          cta: String(localized: "View your daily diary"),
+          leadingIcon: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+          iconColor: urgentIconColor,
+          iconBackground: urgentIconBackground,
+          background: urgentCardBackground,
+          border: urgentCardBorder,
+          shadow: urgentCardShadow,
+          showYesterdayWarning: true,
+          warningColor: urgentWarningColor,
+          warningBackground: urgentWarningBackground,
+          warningCTA: String(localized: "Remind your partner"),
+          isEnabled: canOpen
+        )
+      }
+
+      return DayCardVisual(
+        title: String(localized: "Yesterday"),
+        subtitle: String(localized: "Your partner wrote yesterday. Last day: add yours now ✨"),
+        cta: String(localized: "Add your daily diary"),
+        leadingIcon: "exclamationmark.bubble.fill",
+        iconColor: urgentIconColor,
+        iconBackground: urgentIconBackground,
+        background: urgentCardBackground,
+        border: urgentCardBorder,
+        shadow: urgentCardShadow,
+        showYesterdayWarning: true,
+        warningColor: urgentWarningColor,
+        warningBackground: urgentWarningBackground,
+        warningCTA: nil,
+        isEnabled: true
+      )
+    }
+
+    if !sideA && !sideB {
+      return DayCardVisual(
+        title: String(localized: "Locked"),
+        subtitle: String(localized: "This day stayed empty. Some days are just for living."),
+        cta: String(localized: "Locked"),
+        leadingIcon: "lock.fill",
+        iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
+        iconBackground: Color(red: 0.86, green: 0.88, blue: 0.93),
+        background: Color.white.opacity(0.3),
+        border: Color.white.opacity(0.45),
+        shadow: Color.black,
+        showYesterdayWarning: false,
+        warningColor: .clear,
+        warningBackground: .clear,
+        warningCTA: nil,
+        isEnabled: false
+      )
+    }
+
+    if sideA && !sideB {
+      return DayCardVisual(
+        title: String(localized: "Incomplete"),
+        subtitle: String(localized: "You wrote but your partner did not. This day stayed incomplete."),
+        cta: String(localized: "View your daily diary"),
+        leadingIcon: "lock.open.fill",
+        iconColor: Color(red: 0.26, green: 0.55, blue: 0.87),
+        iconBackground: Color(red: 0.78, green: 0.87, blue: 0.98),
+        background: Color.white.opacity(0.32),
+        border: Color.white.opacity(0.45),
+        shadow: Color(red: 0.24, green: 0.5, blue: 0.83),
+        showYesterdayWarning: false,
+        warningColor: .clear,
+        warningBackground: .clear,
+        warningCTA: nil,
+        isEnabled: canOpen
+      )
+    }
+
+    return DayCardVisual(
+      title: String(localized: "Locked"),
+      subtitle: String(localized: "Your partner wrote but you did not. Your daily diary is locked now."),
+      cta: String(localized: "Locked"),
+      leadingIcon: "lock.fill",
+      iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
+      iconBackground: Color(red: 0.86, green: 0.88, blue: 0.93),
+      background: Color.white.opacity(0.3),
+      border: Color.white.opacity(0.45),
+      shadow: Color.black,
+      showYesterdayWarning: false,
+      warningColor: .clear,
+      warningBackground: .clear,
+      warningCTA: nil,
+      isEnabled: false
+    )
+  }
+
+  private struct DayCardVisual {
+    let title: String
+    let subtitle: String
+    let cta: String
+    let leadingIcon: String
+    let iconColor: Color
+    let iconBackground: Color
+    let background: Color
+    let border: Color
+    let shadow: Color
+    let showYesterdayWarning: Bool
+    let warningColor: Color
+    let warningBackground: Color
+    let warningCTA: String?
+    let isEnabled: Bool
+  }
+
+  private func sendPartnerNudge(for seg: TimelineSegmentDTO) {
+    // TODO: connect this CTA to backend push notification endpoint.
+    print("Nudge requested for date: \(seg.date ?? "-")")
+  }
+
+  private func resolvedViewerTimeZone() -> TimeZone {
+    guard
+      let id = timeline?.viewerIanaTimezone,
+      !id.isEmpty,
+      let tz = TimeZone(identifier: id)
+    else {
+      return .autoupdatingCurrent
+    }
+    return tz
+  }
+
+  private static func isToday(_ dateText: String, in timeZone: TimeZone) -> Bool {
+    guard !dateText.isEmpty else { return false }
+    return dateText == isoDateString(for: Date(), in: timeZone)
+  }
+
+  private static func isYesterday(_ dateText: String, in timeZone: TimeZone) -> Bool {
+    guard !dateText.isEmpty else { return false }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let yesterday = calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+    return dateText == isoDateString(for: yesterday, in: timeZone)
+  }
+
+  private static func isoDateString(for date: Date, in timeZone: TimeZone) -> String {
+    let formatter = DateFormatter()
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = timeZone
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter.string(from: date)
+  }
+
+  private static func dateFromISO(_ value: String) -> Date? {
+    let formatter = DateFormatter()
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter.date(from: value)
+  }
+
+  private static func displayDate(_ isoDate: String) -> String {
+    guard let date = Self.dateFromISO(isoDate) else { return isoDate }
+    let formatter = DateFormatter()
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale.current
+    formatter.dateFormat = "dd MMMM yyyy"
+    return formatter.string(from: date)
+  }
+
+  private func gapCollapsedCard(seg: TimelineSegmentDTO) -> some View {
+    let from = Self.displayDate(seg.fromDate ?? "")
+    let to = Self.displayDate(seg.toDate ?? "")
+    let muted = Color(red: 0.55, green: 0.57, blue: 0.6)
+    return VStack(spacing: 6) {
+      Text("\(to)")
+        .font(.caption.weight(.medium))
+        .foregroundStyle(muted.opacity(0.92))
+        .multilineTextAlignment(.center)
+      Text(String(localized: "These Days You Were Not Here"))
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(muted)
+        .multilineTextAlignment(.center)
+      Text("\(from)")
+        .font(.caption.weight(.medium))
+        .foregroundStyle(muted.opacity(0.92))
+        .multilineTextAlignment(.center)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 10)
   }
 
   private func gapCard(seg: TimelineSegmentDTO) -> some View {
-    let from = seg.fromDate ?? ""
-    let to = seg.toDate ?? ""
+    let from = Self.displayDate(seg.fromDate ?? "")
+    let to = Self.displayDate(seg.toDate ?? "")
     let days = seg.gapDays ?? 0
-    return HStack(spacing: 12) {
-      Image(systemName: "exclamationmark.circle.fill")
-        .foregroundStyle(GammyTheme.error)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(String(localized: "No entries"))
-          .font(.headline)
-        Text("\(from) – \(to) · \(days)d")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top, spacing: 12) {
+        Image(systemName: "moon.zzz.fill")
+          .font(.system(size: 18, weight: .semibold))
+          .foregroundStyle(Color(red: 0.49, green: 0.51, blue: 0.57))
+          .frame(width: 36, height: 36)
+          .background(
+            Circle()
+              .fill(Color(red: 0.84, green: 0.86, blue: 0.91).opacity(0.35))
+          )
+
+        VStack(alignment: .leading, spacing: 4) {
+          Text(String(localized: "No diaries"))
+            .font(.headline)
+            .foregroundStyle(GammyTheme.onSurface)
+          Text(String(localized: "This day stayed empty. Some days are just for living."))
+            .font(.caption)
+            .foregroundStyle(GammyTheme.onSurfaceVariant)
+          Text("\(from) – \(to) · \(days)d")
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+        }
+
+        Spacer(minLength: 4)
+
+        Image(systemName: "lock.fill")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.tertiary)
       }
-      Spacer()
-      Image(systemName: "exclamationmark.circle.fill")
-        .foregroundStyle(GammyTheme.error)
     }
-    .gammyCard()
+    .padding(14)
+    .background(
+      RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .fill(Color.white.opacity(0.34))
+        .overlay(
+          RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .stroke(Color.white.opacity(0.5), lineWidth: 1)
+        )
+    )
+    .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 7)
+    .opacity(0.9)
   }
 
   private func tickCircle(filled: Bool) -> some View {
@@ -151,5 +611,299 @@ struct PairDiaryHomeView: View {
     let m = (seconds % 3600) / 60
     if h > 0 { return "\(h)h \(m)m" }
     return "\(m)m"
+  }
+}
+
+#Preview("Pair Diary Home - Mock Timeline") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.fullScenarioTimeline)
+  }
+}
+
+#Preview("Pair Diary — gap sandwich (locked streak)") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.gapSandwichTimeline)
+  }
+}
+
+#Preview("Pair Diary — two locked days") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.twoLockedDaysTimeline)
+  }
+}
+
+private struct PairDiaryHomeChromePreview: View {
+  @StateObject private var auth = AuthViewModel()
+  @StateObject private var root = RootFlowViewModel()
+
+  private let pairId = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
+  private let userA = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+  private let userB = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+
+  private var previewTimeline: DiaryTimelineResponse {
+    PairDiaryPreviewFactory.fullScenarioTimeline
+  }
+
+  var body: some View {
+    GammyAppChrome {
+      PairDiaryHomeView(previewTimeline: previewTimeline, pairId: pairId)
+    }
+    .environmentObject(auth)
+    .environmentObject(root)
+    .task {
+      root.isLoadingMe = false
+      root.onboardingCompleted = true
+      root.profileDisplayName = "Preview User"
+      root.profileEmail = "preview@gammy.app"
+      root.activePair = MeResponse.ActivePairDTO(
+        id: pairId,
+        userAId: userA,
+        userBId: userB,
+        inviterUserId: nil,
+        createdAt: "2026-05-01T10:00:00Z",
+        isOwner: true,
+        displayNameA: "You",
+        displayNameB: "Partner",
+        diarySettings: nil,
+        pairSetupComplete: true,
+        ownerMilestonesCompleted: true,
+        ownerDiaryPrefsCompleted: true
+      )
+    }
+  }
+}
+
+#Preview("Pair Diary Home - With App Chrome") {
+  PairDiaryHomeChromePreview()
+}
+
+private enum PairDiaryPreviewFactory {
+  private static let me = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+  private static let partner = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+
+  static var fullScenarioTimeline: DiaryTimelineResponse {
+    DiaryTimelineResponse(
+      segments: [
+        // Today 1/4 | App user wrote, partner did not (A ✔ B ✖)
+        day(
+          date: isoDay(offsetFromToday: 0),
+          sideA: true,
+          sideB: false,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // Today 2/4 | App user did not write, partner wrote (A ✖ B ✔)
+        day(
+          date: isoDay(offsetFromToday: 0),
+          sideA: false,
+          sideB: true,
+          canOpen: false,
+          lockReason: nil
+        ),
+
+        // Today 3/4 | Both did not write (A ✖ B ✖)
+        day(
+          date: isoDay(offsetFromToday: 0),
+          sideA: false,
+          sideB: false,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // Today 4/4 | Both wrote (A ✔ B ✔)
+        day(
+          date: isoDay(offsetFromToday: 0),
+          sideA: true,
+          sideB: true,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // Yesterday 1/4 | App user wrote, partner did not (A ✔ B ✖)
+        day(
+          date: isoDay(offsetFromToday: -1),
+          sideA: true,
+          sideB: false,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // Yesterday 2/4 | App user did not write, partner wrote (A ✖ B ✔)
+        day(
+          date: isoDay(offsetFromToday: -1),
+          sideA: false,
+          sideB: true,
+          canOpen: false,
+          lockReason: nil
+        ),
+
+        // Yesterday 3/4 | Both did not write (A ✖ B ✖)
+        day(
+          date: isoDay(offsetFromToday: -1),
+          sideA: false,
+          sideB: false,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // Yesterday 4/4 | Both wrote (A ✔ B ✔)
+        day(
+          date: isoDay(offsetFromToday: -1),
+          sideA: true,
+          sideB: true,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // >2 days 1/4 | App user wrote, partner did not (A ✔ B ✖)
+        day(
+          date: isoDay(offsetFromToday: -2),
+          sideA: true,
+          sideB: false,
+          canOpen: true,
+          lockReason: nil
+        ),
+
+        // >2 days 2/4 | App user did not write, partner wrote (A ✖ B ✔)
+        day(
+          date: isoDay(offsetFromToday: -3),
+          sideA: false,
+          sideB: true,
+          canOpen: false,
+          lockReason: "missing_own_entry"
+        ),
+
+        // >2 days 3/4 | Both did not write (A ✖ B ✖)
+        day(
+          date: isoDay(offsetFromToday: -4),
+          sideA: false,
+          sideB: false,
+          canOpen: false,
+          lockReason: "missing_entries"
+        ),
+
+        // >2 days 4/4 | Both wrote (A ✔ B ✔)
+        day(
+          date: isoDay(offsetFromToday: -5),
+          sideA: true,
+          sideB: true,
+          canOpen: true,
+          lockReason: nil
+        ),
+      ],
+      viewerUserId: me,
+      userAId: me,
+      userBId: partner,
+      viewerIanaTimezone: "Europe/Istanbul"
+    )
+  }
+
+  /// API sırası: en yeni üstte. Son dolu gün T-7; T-6…T-2 kilit bandı (ortası sandwich); T-1 dün; T bugün.
+  static var gapSandwichTimeline: DiaryTimelineResponse {
+    DiaryTimelineResponse(
+      segments: [
+        day(date: isoDay(offsetFromToday: 0), sideA: false, sideB: false, canOpen: true, lockReason: nil),
+        day(date: isoDay(offsetFromToday: -1), sideA: true, sideB: false, canOpen: true, lockReason: nil),
+        day(date: isoDay(offsetFromToday: -2), sideA: false, sideB: false, canOpen: false, lockReason: "missing_own_entry"),
+        gapCollapsed(from: isoDay(offsetFromToday: -5), to: isoDay(offsetFromToday: -3), days: 3),
+        day(date: isoDay(offsetFromToday: -6), sideA: false, sideB: false, canOpen: false, lockReason: "missing_own_entry"),
+        day(date: isoDay(offsetFromToday: -7), sideA: true, sideB: true, canOpen: true, lockReason: nil),
+      ],
+      viewerUserId: me,
+      userAId: me,
+      userBId: partner,
+      viewerIanaTimezone: "Europe/Istanbul"
+    )
+  }
+
+  /// İki ardışık boş gün kilit; dün ve bugün hâlâ yazılabilir (T-4 dolu).
+  static var twoLockedDaysTimeline: DiaryTimelineResponse {
+    DiaryTimelineResponse(
+      segments: [
+        day(date: isoDay(offsetFromToday: 0), sideA: false, sideB: false, canOpen: true, lockReason: nil),
+        day(date: isoDay(offsetFromToday: -1), sideA: false, sideB: false, canOpen: true, lockReason: nil),
+        day(date: isoDay(offsetFromToday: -2), sideA: false, sideB: false, canOpen: false, lockReason: "missing_own_entry"),
+        day(date: isoDay(offsetFromToday: -3), sideA: false, sideB: false, canOpen: false, lockReason: "missing_own_entry"),
+        day(date: isoDay(offsetFromToday: -4), sideA: true, sideB: true, canOpen: true, lockReason: nil),
+      ],
+      viewerUserId: me,
+      userAId: me,
+      userBId: partner,
+      viewerIanaTimezone: "Europe/Istanbul"
+    )
+  }
+
+  private static func gapCollapsed(from: String, to: String, days: Int) -> TimelineSegmentDTO {
+    TimelineSegmentDTO(
+      kind: "gap_collapsed",
+      date: nil,
+      fromDate: from,
+      toDate: to,
+      gapDays: days,
+      sideASubmitted: nil,
+      sideBSubmitted: nil,
+      submittedAtA: nil,
+      submittedAtB: nil,
+      unlockAt: nil,
+      countdownSeconds: nil,
+      canOpen: nil,
+      canViewPartnerContent: nil,
+      lockReason: nil
+    )
+  }
+
+  private static func day(
+    date: String,
+    sideA: Bool,
+    sideB: Bool,
+    canOpen: Bool,
+    lockReason: String?,
+    countdownSeconds: Int? = nil
+  ) -> TimelineSegmentDTO {
+    TimelineSegmentDTO(
+      kind: "day",
+      date: date,
+      fromDate: nil,
+      toDate: nil,
+      gapDays: nil,
+      sideASubmitted: sideA,
+      sideBSubmitted: sideB,
+      submittedAtA: nil,
+      submittedAtB: nil,
+      unlockAt: nil,
+      countdownSeconds: countdownSeconds,
+      canOpen: canOpen,
+      canViewPartnerContent: canOpen,
+      lockReason: lockReason
+    )
+  }
+
+  private static func gap(from: String, to: String, days: Int) -> TimelineSegmentDTO {
+    TimelineSegmentDTO(
+      kind: "gap",
+      date: nil,
+      fromDate: from,
+      toDate: to,
+      gapDays: days,
+      sideASubmitted: nil,
+      sideBSubmitted: nil,
+      submittedAtA: nil,
+      submittedAtB: nil,
+      unlockAt: nil,
+      countdownSeconds: nil,
+      canOpen: nil,
+      canViewPartnerContent: nil,
+      lockReason: nil
+    )
+  }
+
+  private static func isoDay(offsetFromToday days: Int) -> String {
+    let date = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
+    let formatter = DateFormatter()
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter.string(from: date)
   }
 }

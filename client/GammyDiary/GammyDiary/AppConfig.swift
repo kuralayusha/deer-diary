@@ -2,6 +2,16 @@ import Foundation
 
 /// Replace placeholders before running the app (see `login-entegrasyon.md`).
 enum AppConfig {
+  /// `true` when the app is rendered inside Xcode SwiftUI Preview (Canvas).
+  static var isRunningInPreviews: Bool {
+    ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+  }
+
+  /// Use this guard in startup/network code to skip heavy work during previews.
+  static var shouldEnableLiveServices: Bool {
+    !isRunningInPreviews
+  }
+
   /// Supabase project URL, e.g. `https://xxxx.supabase.co`
   static let supabaseURL = URL(string: "https://YOUR_PROJECT.supabase.co")!
 
