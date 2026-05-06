@@ -44,11 +44,24 @@ export async function GET(
       ? ds.reveal_delay_days
       : 0;
 
+  const { data: profileSettings, error: profileErr } = await admin
+    .from("profile_settings")
+    .select("iana_timezone")
+    .eq("user_id", uid)
+    .maybeSingle();
+  if (profileErr) return jsonError(500, profileErr.message);
+
+  const viewerIanaTimezone =
+    typeof profileSettings?.iana_timezone === "string" && profileSettings.iana_timezone.length > 0
+      ? profileSettings.iana_timezone
+      : "UTC";
+
   const segments = buildDiaryTimeline({
     pairCreatedAt: pair.created_at,
     userAId: pair.user_a_id,
     userBId: pair.user_b_id,
     viewerUserId: uid,
+    viewerIanaTimezone: viewerIanaTimezone,
     entries: (entries ?? []) as {
       entry_date: string;
       author_user_id: string;
@@ -62,5 +75,6 @@ export async function GET(
     viewer_user_id: uid,
     user_a_id: pair.user_a_id,
     user_b_id: pair.user_b_id,
+    viewer_iana_timezone: viewerIanaTimezone,
   });
 }
