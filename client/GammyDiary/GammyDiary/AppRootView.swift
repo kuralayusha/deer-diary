@@ -19,7 +19,8 @@ struct AppRootView: View {
         root.reset()
         return
       }
-      await root.loadMe(session: session)
+      root.applyCachedMeIfPresent(session: session)
+      await root.loadMe(session: session, strategy: .staleWhileRevalidate)
     }
     .onReceive(NotificationCenter.default.publisher(for: .gammyPendingInviteStored)) { _ in
       Task { @MainActor in

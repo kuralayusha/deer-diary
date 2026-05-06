@@ -13,6 +13,8 @@ struct GammyAppChrome<Content: View>: View {
   @EnvironmentObject private var root: RootFlowViewModel
   @State private var selectedTab: BottomTab = .home
   @State private var shouldPushCreateFlow = false
+  @State private var diaryCreationInitialDate: String?
+  @State private var diaryCreationViewerIanaTimezone: String?
 
   @ViewBuilder var content: () -> Content
 
@@ -29,20 +31,37 @@ struct GammyAppChrome<Content: View>: View {
               content()
             }
 
-            Tab(String(localized: "Create"), systemImage: "book.pages.fill", value: .create, role: .search) {
-              Color.clear
-                .accessibilityHidden(true)
-            }
+            // Tab(String(localized: "Create"), systemImage: "book.pages.fill", value: .create, role: .search) {
+            //   Color.clear
+            //     .accessibilityHidden(true)
+            // }
           }
           .onChange(of: selectedTab) { _, newValue in
             guard newValue == .create else { return }
             GammyFeedback.stepChanged()
+            diaryCreationInitialDate = nil
+            diaryCreationViewerIanaTimezone = nil
+            shouldPushCreateFlow = true
+            selectedTab = .diary
+          }
+          .onReceive(NotificationCenter.default.publisher(for: .gammyOpenDiaryCreation)) { note in
+            let raw = note.userInfo?[GammyNotificationUserInfoKey.entryDate] as? String
+            let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            diaryCreationInitialDate = trimmed.isEmpty ? nil : trimmed
+            let tzRaw = note.userInfo?[GammyNotificationUserInfoKey.viewerIanaTimezone] as? String
+            let tzTrim = tzRaw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            diaryCreationViewerIanaTimezone = tzTrim.isEmpty ? nil : tzTrim
             shouldPushCreateFlow = true
             selectedTab = .diary
           }
           .navigationDestination(isPresented: $shouldPushCreateFlow) {
             if let session = auth.session {
-              DiaryCreationFlowView(session: session, pairId: activePair.id) {
+              DiaryCreationFlowView(
+                session: session,
+                pairId: activePair.id,
+                initialEntryDate: diaryCreationInitialDate,
+                viewerIanaTimeZone: diaryCreationViewerIanaTimezone
+              ) {
                 await root.loadMe(session: session)
               }
             }

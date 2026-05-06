@@ -6,38 +6,66 @@ struct PairDiaryHomeView: View {
   let session: Session?
   let pairId: UUID
 
-  @State private var timeline: DiaryTimelineResponse?
-  @State private var loadError: String?
-  @State private var isLoading = true
+  @EnvironmentObject private var timelineStore: PairDiaryTimelineStore
+
+  /// Sadece SwiftUI Preview; canlıda `timelineStore` kullanılır.
+  @State private var previewTimeline: DiaryTimelineResponse?
+
+  @State private var visibleSegmentLimit = PairDiaryHomeView.segmentPageSize
+
+  /// Gönderim ikonlarında `drawOn` animasyonunu veri yenilenince yeniden oynatmak için.
+  @State private var submissionGlyphEpoch = 0
+
+  private static let segmentPageSize = 24
 
   init(session: Session, pairId: UUID) {
     self.session = session
     self.pairId = pairId
+    _previewTimeline = State(initialValue: nil)
   }
 
   init(previewTimeline: DiaryTimelineResponse, pairId: UUID = UUID()) {
     self.session = nil
     self.pairId = pairId
-    _timeline = State(initialValue: previewTimeline)
-    _isLoading = State(initialValue: false)
+    _previewTimeline = State(initialValue: previewTimeline)
+  }
+
+  private var effectiveTimeline: DiaryTimelineResponse? {
+    if session == nil { return previewTimeline }
+    return timelineStore.timeline(for: pairId)
+  }
+
+  private var effectiveError: String? {
+    if session == nil { return nil }
+    return timelineStore.error(for: pairId)
+  }
+
+  private var showBlockingLoader: Bool {
+    guard session != nil, AppConfig.shouldEnableLiveServices else { return false }
+    return effectiveTimeline == nil && timelineStore.isLoading(pairId: pairId)
   }
 
   var body: some View {
     ScrollView {
-      VStack(spacing: GammyTheme.Spacing.md) {
-        if isLoading {
+      LazyVStack(spacing: GammyTheme.Spacing.md) {
+        if showBlockingLoader {
           ProgressView()
             .padding(.vertical, 32)
-        } else if let loadError {
-          Text(loadError)
+            .frame(maxWidth: .infinity)
+        } else if let err = effectiveError, effectiveTimeline == nil {
+          Text(err)
             .foregroundStyle(GammyTheme.error)
           Button(String(localized: "Retry")) {
-            Task { await load() }
+            Task { await retryLoad() }
           }
           .buttonStyle(GammyPrimaryButtonStyle())
-        } else if let timeline {
-          ForEach(timeline.segments, id: \.segmentId) { seg in
+        } else if let timeline = effectiveTimeline {
+          let segments = Array(timeline.segments.prefix(visibleSegmentLimit))
+          ForEach(segments, id: \.segmentId) { seg in
             timelineCard(seg: seg)
+          }
+          if visibleSegmentLimit < timeline.segments.count {
+            timelineLoadMoreTrigger(total: timeline.segments.count)
           }
         } else {
           Text(String(localized: "No timeline data"))
@@ -47,30 +75,45 @@ struct PairDiaryHomeView: View {
       .padding(GammyTheme.Spacing.md)
     }
     .gammyGlassBackground()
-    .task {
-      guard AppConfig.shouldEnableLiveServices else { return }
-      await load()
+    .refreshable {
+      await refreshFromServer()
+    }
+    .task(id: pairId) {
+      guard AppConfig.shouldEnableLiveServices, let session else { return }
+      await timelineStore.loadIfNeeded(session: session, pairId: pairId)
+      submissionGlyphEpoch &+= 1
+    }
+    .onChange(of: pairId) { _, _ in
+      visibleSegmentLimit = Self.segmentPageSize
+      submissionGlyphEpoch &+= 1
     }
     .onReceive(NotificationCenter.default.publisher(for: .gammyTimelineNeedsRefresh)) { _ in
       guard AppConfig.shouldEnableLiveServices else { return }
-      Task { await load() }
+      Task { await refreshFromServer() }
     }
   }
 
+  @ViewBuilder
+  private func timelineLoadMoreTrigger(total: Int) -> some View {
+    Color.clear
+      .frame(height: 1)
+      .onAppear {
+        visibleSegmentLimit = min(visibleSegmentLimit + Self.segmentPageSize, total)
+      }
+  }
+
   @MainActor
-  private func load() async {
-    guard let session else {
-      isLoading = false
-      return
-    }
-    isLoading = true
-    loadError = nil
-    defer { isLoading = false }
-    do {
-      timeline = try await APIClient.getPairDiaryTimeline(session: session, pairId: pairId)
-    } catch {
-      loadError = error.localizedDescription
-    }
+  private func refreshFromServer() async {
+    guard let session, AppConfig.shouldEnableLiveServices else { return }
+    await timelineStore.forceRefresh(session: session, pairId: pairId)
+    submissionGlyphEpoch &+= 1
+  }
+
+  @MainActor
+  private func retryLoad() async {
+    guard let session, AppConfig.shouldEnableLiveServices else { return }
+    await timelineStore.forceRefresh(session: session, pairId: pairId)
+    submissionGlyphEpoch &+= 1
   }
 
   @ViewBuilder
@@ -129,14 +172,27 @@ struct PairDiaryHomeView: View {
         Spacer(minLength: 4)
 
         HStack(spacing: 6) {
-          tickCircle(filled: sideA)
-          tickCircle(filled: sideB)
+          submissionIndicator(
+            submitted: sideA,
+            dayCanOpen: canOpen,
+            isSideA: true,
+            rawDate: rawDate,
+            viewerTimeZone: viewerTimeZone
+          )
+          submissionIndicator(
+            submitted: sideB,
+            dayCanOpen: canOpen,
+            isSideA: false,
+            rawDate: rawDate,
+            viewerTimeZone: viewerTimeZone
+          )
         }
       }
 
       if visual.showYesterdayWarning {
         if let warningCTA = visual.warningCTA {
           Button {
+            GammyFeedback.stepChanged()
             sendPartnerNudge(for: seg)
           } label: {
             Label {
@@ -175,7 +231,9 @@ struct PairDiaryHomeView: View {
       actionRow(
         cta: visual.cta,
         canOpen: canOpen,
-        dateLabel: rawDate
+        dateLabel: rawDate,
+        opensCreationFlow: visual.opensCreationFlow,
+        viewerIanaTimezoneId: effectiveTimeline?.viewerIanaTimezone
       )
       .opacity(visual.isEnabled ? 1 : 0.7)
     }
@@ -193,28 +251,67 @@ struct PairDiaryHomeView: View {
   }
 
   @ViewBuilder
-  private func actionRow(cta: String, canOpen: Bool, dateLabel: String) -> some View {
+  private func actionRow(
+    cta: String,
+    canOpen: Bool,
+    dateLabel: String,
+    opensCreationFlow: Bool,
+    viewerIanaTimezoneId: String?
+  ) -> some View {
     if canOpen, let session {
-      NavigationLink {
-        EntryDetailView(session: session, pairId: pairId, date: dateLabel)
-      } label: {
-        HStack(spacing: 8) {
-          Text(cta)
-            .font(.subheadline.weight(.semibold))
-          Spacer()
-          Image(systemName: "chevron.right")
-            .font(.caption.weight(.bold))
-            .foregroundStyle(.secondary)
+      if opensCreationFlow {
+        Button {
+          GammyFeedback.stepChanged()
+          var info: [String: Any] = [GammyNotificationUserInfoKey.entryDate: dateLabel]
+          if let tz = viewerIanaTimezoneId?.trimmingCharacters(in: .whitespacesAndNewlines), !tz.isEmpty {
+            info[GammyNotificationUserInfoKey.viewerIanaTimezone] = tz
+          }
+          NotificationCenter.default.post(
+            name: .gammyOpenDiaryCreation,
+            object: nil,
+            userInfo: info
+          )
+        } label: {
+          HStack(spacing: 8) {
+            Text(cta)
+              .font(.subheadline.weight(.semibold))
+            Spacer()
+            Image(systemName: "chevron.right")
+              .font(.caption.weight(.bold))
+              .foregroundStyle(.secondary)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+              .fill(.white.opacity(0.35))
+          )
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(.white.opacity(0.35))
-        )
+        .buttonStyle(.plain)
+      } else {
+        NavigationLink {
+          EntryDetailView(session: session, pairId: pairId, date: dateLabel)
+        } label: {
+          HStack(spacing: 8) {
+            Text(cta)
+              .font(.subheadline.weight(.semibold))
+            Spacer()
+            Image(systemName: "chevron.right")
+              .font(.caption.weight(.bold))
+              .foregroundStyle(.secondary)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+              .fill(.white.opacity(0.35))
+          )
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded { GammyFeedback.stepChanged() })
       }
-      .buttonStyle(.plain)
     } else {
       HStack(spacing: 8) {
         Text(cta)
@@ -258,6 +355,7 @@ struct PairDiaryHomeView: View {
           ? String(localized: "You showed up for each other, that's everything.")
           : String(localized: "Ready! You can open this diary together."),
         cta: String(localized: "Open diary"),
+        opensCreationFlow: false,
         leadingIcon: "checkmark.seal.fill",
         iconColor: Color(red: 0.21, green: 0.62, blue: 0.39),
         iconBackground: Color(red: 0.74, green: 0.9, blue: 0.79),
@@ -278,6 +376,7 @@ struct PairDiaryHomeView: View {
           title: String(localized: "Today"),
           subtitle: String(localized: "No one has written yet. Take the first step ✨"),
           cta: String(localized: "Write your daily diary"),
+          opensCreationFlow: true,
           leadingIcon: "square.and.pencil",
           iconColor: GammyTheme.primary,
           iconBackground: GammyTheme.primary.opacity(0.35),
@@ -297,6 +396,7 @@ struct PairDiaryHomeView: View {
           title: String(localized: "Today"),
           subtitle: String(localized: "You wrote. Now waiting for your partner 💭"),
           cta: String(localized: "View your daily diary"),
+          opensCreationFlow: false,
           leadingIcon: "checkmark.circle.fill",
           iconColor: Color(red: 0.22, green: 0.6, blue: 0.4),
           iconBackground: Color(red: 0.78, green: 0.92, blue: 0.83),
@@ -315,6 +415,7 @@ struct PairDiaryHomeView: View {
         title: String(localized: "Today"),
         subtitle: String(localized: "Your partner wrote today. Add yours to unlock together ✨"),
         cta: String(localized: "Add your daily diary"),
+        opensCreationFlow: true,
         leadingIcon: "sparkles",
         iconColor: Color(red: 0.49, green: 0.35, blue: 0.78),
         iconBackground: Color(red: 0.9, green: 0.84, blue: 0.98),
@@ -343,6 +444,7 @@ struct PairDiaryHomeView: View {
           title: String(localized: "Yesterday"),
           subtitle: String(localized: "No one wrote yet. Today is your last chance ⏳"),
           cta: String(localized: "Write your daily diary"),
+          opensCreationFlow: true,
           leadingIcon: "exclamationmark.triangle.fill",
           iconColor: urgentIconColor,
           iconBackground: urgentIconBackground,
@@ -362,6 +464,7 @@ struct PairDiaryHomeView: View {
           title: String(localized: "Yesterday"),
           subtitle: String(localized: "You wrote. Final day for your partner to complete ⏳"),
           cta: String(localized: "View your daily diary"),
+          opensCreationFlow: false,
           leadingIcon: "clock.arrow.trianglehead.counterclockwise.rotate.90",
           iconColor: urgentIconColor,
           iconBackground: urgentIconBackground,
@@ -380,6 +483,7 @@ struct PairDiaryHomeView: View {
         title: String(localized: "Yesterday"),
         subtitle: String(localized: "Your partner wrote yesterday. Last day: add yours now ✨"),
         cta: String(localized: "Add your daily diary"),
+        opensCreationFlow: true,
         leadingIcon: "exclamationmark.bubble.fill",
         iconColor: urgentIconColor,
         iconBackground: urgentIconBackground,
@@ -399,6 +503,7 @@ struct PairDiaryHomeView: View {
         title: String(localized: "Locked"),
         subtitle: String(localized: "This day stayed empty. Some days are just for living."),
         cta: String(localized: "Locked"),
+        opensCreationFlow: false,
         leadingIcon: "lock.fill",
         iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
         iconBackground: Color(red: 0.86, green: 0.88, blue: 0.93),
@@ -418,6 +523,7 @@ struct PairDiaryHomeView: View {
         title: String(localized: "Incomplete"),
         subtitle: String(localized: "You wrote but your partner did not. This day stayed incomplete."),
         cta: String(localized: "View your daily diary"),
+        opensCreationFlow: false,
         leadingIcon: "lock.open.fill",
         iconColor: Color(red: 0.26, green: 0.55, blue: 0.87),
         iconBackground: Color(red: 0.78, green: 0.87, blue: 0.98),
@@ -436,6 +542,7 @@ struct PairDiaryHomeView: View {
       title: String(localized: "Locked"),
       subtitle: String(localized: "Your partner wrote but you did not. Your daily diary is locked now."),
       cta: String(localized: "Locked"),
+      opensCreationFlow: false,
       leadingIcon: "lock.fill",
       iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
       iconBackground: Color(red: 0.86, green: 0.88, blue: 0.93),
@@ -454,6 +561,8 @@ struct PairDiaryHomeView: View {
     let title: String
     let subtitle: String
     let cta: String
+    /// `Write your…` / `Add your…` → `DiaryCreationFlowView`; diğerleri günlük detay.
+    let opensCreationFlow: Bool
     let leadingIcon: String
     let iconColor: Color
     let iconBackground: Color
@@ -474,7 +583,7 @@ struct PairDiaryHomeView: View {
 
   private func resolvedViewerTimeZone() -> TimeZone {
     guard
-      let id = timeline?.viewerIanaTimezone,
+      let id = effectiveTimeline?.viewerIanaTimezone,
       !id.isEmpty,
       let tz = TimeZone(identifier: id)
     else {
@@ -591,16 +700,123 @@ struct PairDiaryHomeView: View {
     .opacity(0.9)
   }
 
-  private func tickCircle(filled: Bool) -> some View {
-    ZStack {
-      Circle()
-        .strokeBorder(GammyTheme.outlineVariant, lineWidth: 2)
-        .frame(width: 28, height: 28)
-      if filled {
-        Image(systemName: "checkmark")
-          .font(.caption.weight(.bold))
-          .foregroundStyle(GammyTheme.primary)
+  private enum SubmissionIndicatorKind {
+    case done
+    /// Gün hâlâ yazılabilir; bu taraf henüz göndermemiş.
+    case pendingWrite
+    /// Artık yazılamıyor veya süre kapandı; gönderilmemiş.
+    case missed
+  }
+
+  private func submissionIndicatorKind(submitted: Bool, dayCanOpen: Bool) -> SubmissionIndicatorKind {
+    if submitted { return .done }
+    if dayCanOpen { return .pendingWrite }
+    return .missed
+  }
+
+  /// Timeline’daki A/B ile izleyiciyi eşleştirir (VoiceOver).
+  private func accessibilityParticipantLabel(isSideA: Bool) -> String {
+    guard let t = effectiveTimeline else {
+      return isSideA ? String(localized: "Side A") : String(localized: "Side B")
+    }
+    let viewerIsA = t.viewerUserId == t.userAId
+    let isYou = isSideA ? viewerIsA : !viewerIsA
+    return isYou ? String(localized: "You") : String(localized: "Partner")
+  }
+
+  private func submissionAccessibilitySummary(kind: SubmissionIndicatorKind) -> String {
+    switch kind {
+    case .done:
+      return String(localized: "Daily diary submitted")
+    case .pendingWrite:
+      return String(localized: "Not submitted yet — still open")
+    case .missed:
+      return String(localized: "Not submitted")
+    }
+  }
+
+  private func submissionIndicator(
+    submitted: Bool,
+    dayCanOpen: Bool,
+    isSideA: Bool,
+    rawDate: String,
+    viewerTimeZone: TimeZone
+  ) -> some View {
+    let kind = submissionIndicatorKind(submitted: submitted, dayCanOpen: dayCanOpen)
+    let participant = accessibilityParticipantLabel(isSideA: isSideA)
+    let summary = submissionAccessibilitySummary(kind: kind)
+    return SubmissionIndicatorGlyphView(
+      kind: kind,
+      accessibilityLabelText: "\(participant): \(summary)",
+      rawDate: rawDate,
+      viewerTimeZone: viewerTimeZone,
+      animationEpoch: submissionGlyphEpoch
+    )
+  }
+
+  /// Sağ üst gönderim ikonları. Renkler kart zeminiyle çakışmasın: tik daima mavi, çarpı gri, kum saati güne göre gri/turuncu.
+  private struct SubmissionIndicatorGlyphView: View {
+    let kind: SubmissionIndicatorKind
+    let accessibilityLabelText: String
+    let rawDate: String
+    let viewerTimeZone: TimeZone
+    let animationEpoch: Int
+
+    private var glyph: (name: String, icon: Color, ring: Color, font: Font) {
+      PairDiaryHomeView.submissionGlyphSpec(kind: kind, rawDate: rawDate, viewerTimeZone: viewerTimeZone)
+    }
+
+    var body: some View {
+      let g = glyph
+      ZStack {
+        Circle()
+          .strokeBorder(g.ring, lineWidth: 2)
+          .frame(width: 28, height: 28)
+
+        Image(systemName: g.name)
+          .font(g.font)
+          .foregroundStyle(g.icon)
       }
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(accessibilityLabelText)
+      .id("\(animationEpoch)-\(accessibilityLabelText)")
+    }
+  }
+
+  /// - Check: daima mavi (ikon + çember).
+  /// - Kalem (bugün bekleyen): mavi.
+  /// - Kum saati: kartın günü bugünse gri, dünse turuncu; diğer açık günler gri.
+  /// - Çarpı: daima gri.
+  private static func submissionGlyphSpec(
+    kind: SubmissionIndicatorKind,
+    rawDate: String,
+    viewerTimeZone: TimeZone
+  ) -> (name: String, icon: Color, ring: Color, font: Font) {
+    let blue = GammyTheme.primary
+    let blueRing = blue.opacity(0.42)
+    let orange = GammyTheme.warning
+    let orangeRing = orange.opacity(0.52)
+    let grayIcon = GammyTheme.onSurfaceVariant.opacity(0.88)
+    let grayRing = GammyTheme.outlineVariant.opacity(0.92)
+
+    switch kind {
+    case .done:
+      return ("checkmark", blue, blueRing, .caption.weight(.bold))
+
+    case .pendingWrite:
+      if rawDate.isEmpty {
+        return ("hourglass", grayIcon, grayRing, .caption.weight(.semibold))
+      }
+      if isToday(rawDate, in: viewerTimeZone) {
+        return ("pencil.line", blue, blueRing, .caption.weight(.semibold))
+      }
+      if isYesterday(rawDate, in: viewerTimeZone) {
+        return ("hourglass", orange, orangeRing, .caption.weight(.semibold))
+      }
+      return ("hourglass", grayIcon, grayRing, .caption.weight(.semibold))
+
+    case .missed:
+      return ("xmark", grayIcon, grayRing, .caption.weight(.bold))
     }
   }
 
@@ -614,69 +830,7 @@ struct PairDiaryHomeView: View {
   }
 }
 
-#Preview("Pair Diary Home - Mock Timeline") {
-  NavigationStack {
-    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.fullScenarioTimeline)
-  }
-}
-
-#Preview("Pair Diary — gap sandwich (locked streak)") {
-  NavigationStack {
-    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.gapSandwichTimeline)
-  }
-}
-
-#Preview("Pair Diary — two locked days") {
-  NavigationStack {
-    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.twoLockedDaysTimeline)
-  }
-}
-
-private struct PairDiaryHomeChromePreview: View {
-  @StateObject private var auth = AuthViewModel()
-  @StateObject private var root = RootFlowViewModel()
-
-  private let pairId = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
-  private let userA = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
-  private let userB = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
-
-  private var previewTimeline: DiaryTimelineResponse {
-    PairDiaryPreviewFactory.fullScenarioTimeline
-  }
-
-  var body: some View {
-    GammyAppChrome {
-      PairDiaryHomeView(previewTimeline: previewTimeline, pairId: pairId)
-    }
-    .environmentObject(auth)
-    .environmentObject(root)
-    .task {
-      root.isLoadingMe = false
-      root.onboardingCompleted = true
-      root.profileDisplayName = "Preview User"
-      root.profileEmail = "preview@gammy.app"
-      root.activePair = MeResponse.ActivePairDTO(
-        id: pairId,
-        userAId: userA,
-        userBId: userB,
-        inviterUserId: nil,
-        createdAt: "2026-05-01T10:00:00Z",
-        isOwner: true,
-        displayNameA: "You",
-        displayNameB: "Partner",
-        diarySettings: nil,
-        pairSetupComplete: true,
-        ownerMilestonesCompleted: true,
-        ownerDiaryPrefsCompleted: true
-      )
-    }
-  }
-}
-
-#Preview("Pair Diary Home - With App Chrome") {
-  PairDiaryHomeChromePreview()
-}
-
+// Ön izlemeler `#Preview` içinde fabrikayı kullanır; tip önce tanımlı olsun (Xcode Canvas daha stabil).
 private enum PairDiaryPreviewFactory {
   private static let me = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
   private static let partner = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
@@ -906,4 +1060,72 @@ private enum PairDiaryPreviewFactory {
     formatter.dateFormat = "yyyy-MM-dd"
     return formatter.string(from: date)
   }
+}
+
+private struct PairDiaryHomeChromePreview: View {
+  @StateObject private var auth = AuthViewModel()
+  @StateObject private var root = RootFlowViewModel()
+  @StateObject private var pairDiaryTimelineStore = PairDiaryTimelineStore()
+
+  private let pairId = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
+  private let userA = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+  private let userB = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+
+  private var previewTimeline: DiaryTimelineResponse {
+    PairDiaryPreviewFactory.fullScenarioTimeline
+  }
+
+  var body: some View {
+    GammyAppChrome {
+      PairDiaryHomeView(previewTimeline: previewTimeline, pairId: pairId)
+    }
+    .environmentObject(auth)
+    .environmentObject(root)
+    .environmentObject(pairDiaryTimelineStore)
+    .task {
+      root.isLoadingMe = false
+      root.onboardingCompleted = true
+      root.profileDisplayName = "Preview User"
+      root.profileEmail = "preview@gammy.app"
+      root.activePair = MeResponse.ActivePairDTO(
+        id: pairId,
+        userAId: userA,
+        userBId: userB,
+        inviterUserId: nil,
+        createdAt: "2026-05-01T10:00:00Z",
+        isOwner: true,
+        displayNameA: "You",
+        displayNameB: "Partner",
+        diarySettings: nil,
+        pairSetupComplete: true,
+        ownerMilestonesCompleted: true,
+        ownerDiaryPrefsCompleted: true
+      )
+    }
+  }
+}
+
+#Preview("Pair Diary Home - Mock Timeline") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.fullScenarioTimeline)
+  }
+  .environmentObject(PairDiaryTimelineStore())
+}
+
+#Preview("Pair Diary — gap sandwich (locked streak)") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.gapSandwichTimeline)
+  }
+  .environmentObject(PairDiaryTimelineStore())
+}
+
+#Preview("Pair Diary — two locked days") {
+  NavigationStack {
+    PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.twoLockedDaysTimeline)
+  }
+  .environmentObject(PairDiaryTimelineStore())
+}
+
+#Preview("Pair Diary Home - With App Chrome") {
+  PairDiaryHomeChromePreview()
 }

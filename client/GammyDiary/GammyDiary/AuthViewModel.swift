@@ -9,12 +9,21 @@ final class AuthViewModel: ObservableObject {
   @Published private(set) var session: Session?
   @Published var errorMessage: String?
   @Published var isBusy = false
+  /// Çıkış sonrası Auth ekranında tek seferlik bilgi (OK ile kapanır).
+  @Published var showReloginRequiredModal = false
 
-  private let client = SupabaseAppClient.shared
+  /// Ön izlemede `SupabaseAppClient.shared` tetiklenmesin diye hesaplı; canlıda tek örnek.
+  private var client: SupabaseClient { SupabaseAppClient.shared }
   private var authListenTask: Task<Void, Never>?
   private var sessionInvalidObserver: Any?
+  private var reloginRequiredObserver: Any?
 
   init() {
+    if AppConfig.isRunningInPreviews {
+      session = nil
+      return
+    }
+
     session = client.auth.currentSession
     authListenTask = Task { @MainActor in
       await listenAuth()
@@ -26,7 +35,17 @@ final class AuthViewModel: ObservableObject {
       queue: .main
     ) { [weak self] _ in
       Task { @MainActor in
-        await self?.forceLogoutDueToInvalidSession()
+        await self?.signOutPresentingReloginModal()
+      }
+    }
+
+    reloginRequiredObserver = NotificationCenter.default.addObserver(
+      forName: .gammyReloginRequired,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        await self?.signOutPresentingReloginModal()
       }
     }
   }
@@ -36,11 +55,19 @@ final class AuthViewModel: ObservableObject {
     if let sessionInvalidObserver {
       NotificationCenter.default.removeObserver(sessionInvalidObserver)
     }
+    if let reloginRequiredObserver {
+      NotificationCenter.default.removeObserver(reloginRequiredObserver)
+    }
   }
 
-  /// API 401 / geçersiz JWT — kullanıcı silindi vb.; sessizce login ekranına döner.
-  private func forceLogoutDueToInvalidSession() async {
+  func acknowledgeReloginRequiredModal() {
+    showReloginRequiredModal = false
+  }
+
+  /// API 401 / geçersiz JWT veya ardışık `/me` hatası — çıkış + girişte kısa uyarı.
+  private func signOutPresentingReloginModal() async {
     errorMessage = nil
+    showReloginRequiredModal = true
     do {
       try await client.auth.signOut()
     } catch {

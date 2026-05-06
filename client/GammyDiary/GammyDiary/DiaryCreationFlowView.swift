@@ -28,7 +28,7 @@ private struct DiarySelectedImage: Identifiable {
 }
 
 private struct DiaryEntryDraft {
-  var entryDate: String = DiaryCreationFlowView.todayDateString()
+  var entryDate: String = DiaryCreationFlowView.makeEntryDateString(dayOffset: 0, timeZone: .current)
   var dailyPhotos: [DiarySelectedImage] = []
   var outfitPhotos: [DiarySelectedImage] = []
   var foodPhotos: [DiarySelectedImage] = []
@@ -66,6 +66,10 @@ private final class DiaryCreationViewModel: ObservableObject {
 struct DiaryCreationFlowView: View {
   let session: Session
   let pairId: UUID
+  /// Karttan açıldığında API günü (`yyyy-MM-dd`); yoksa bugün/dün seçicide varsayılan bugün.
+  let initialEntryDate: String?
+  /// Zaman çizelgesi ile aynı IANA TZ; bugün/dün ve kart günü bu takvime göre.
+  let viewerIanaTimeZone: String?
   let onSubmitted: () async -> Void
 
   @StateObject private var vm = DiaryCreationViewModel()
@@ -84,6 +88,31 @@ struct DiaryCreationFlowView: View {
     case lowlight
   }
 
+  init(
+    session: Session,
+    pairId: UUID,
+    initialEntryDate: String? = nil,
+    viewerIanaTimeZone: String? = nil,
+    onSubmitted: @escaping () async -> Void
+  ) {
+    self.session = session
+    self.pairId = pairId
+    self.initialEntryDate = initialEntryDate
+    self.viewerIanaTimeZone = viewerIanaTimeZone
+    self.onSubmitted = onSubmitted
+  }
+
+  private func entryTimeZone() -> TimeZone {
+    guard
+      let id = viewerIanaTimeZone?.trimmingCharacters(in: .whitespacesAndNewlines),
+      !id.isEmpty,
+      let tz = TimeZone(identifier: id)
+    else {
+      return .current
+    }
+    return tz
+  }
+
   private var progressCurrent: Double { Double(vm.currentStepIndex + 1) }
   private var progressTotal: Double { Double(vm.steps.count) }
   private var progressAccessibilityText: String {
@@ -99,6 +128,8 @@ struct DiaryCreationFlowView: View {
       VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
         Text(String(localized: "Diary Creation"))
           .font(GammyTheme.Typography.section)
+
+        entryDayPicker
 
         ProgressView(value: progressCurrent, total: progressTotal)
           .tint(GammyTheme.primary)
@@ -140,6 +171,7 @@ struct DiaryCreationFlowView: View {
       focusedField = nil
     }
     .onAppear {
+      applyInitialEntryDateIfNeeded()
       moodSliderValue = Double(vm.draft.moodScore)
     }
     .onChange(of: selectedDailyItems) { _, _ in
@@ -150,6 +182,45 @@ struct DiaryCreationFlowView: View {
     }
     .onChange(of: selectedFoodItems) { _, _ in
       Task { await loadSelectedPhotos(kind: .food) }
+    }
+  }
+
+  private var entryDayPicker: some View {
+    let tz = entryTimeZone()
+    let today = Self.makeEntryDateString(dayOffset: 0, timeZone: tz)
+    let yesterday = Self.makeEntryDateString(dayOffset: -1, timeZone: tz)
+    return VStack(alignment: .leading, spacing: GammyTheme.Spacing.xs) {
+      Text(String(localized: "Which day?"))
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(GammyTheme.onSurfaceVariant)
+      Picker(String(localized: "Entry day"), selection: entryDayPickerBinding(today: today, yesterday: yesterday)) {
+        Text(String(localized: "Today")).tag(today)
+        Text(String(localized: "Yesterday")).tag(yesterday)
+      }
+      .pickerStyle(.segmented)
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func entryDayPickerBinding(today: String, yesterday: String) -> Binding<String> {
+    Binding(
+      get: { vm.draft.entryDate == yesterday ? yesterday : today },
+      set: { vm.draft.entryDate = $0 }
+    )
+  }
+
+  private func applyInitialEntryDateIfNeeded() {
+    let tz = entryTimeZone()
+    let today = Self.makeEntryDateString(dayOffset: 0, timeZone: tz)
+    let yesterday = Self.makeEntryDateString(dayOffset: -1, timeZone: tz)
+    guard let raw = initialEntryDate?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+      vm.draft.entryDate = today
+      return
+    }
+    if raw == yesterday || raw == today {
+      vm.draft.entryDate = raw
+    } else {
+      vm.draft.entryDate = today
     }
   }
 
@@ -433,13 +504,16 @@ struct DiaryCreationFlowView: View {
     return urls
   }
 
-  fileprivate static func todayDateString() -> String {
+  static func makeEntryDateString(dayOffset: Int, timeZone: TimeZone) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let date = calendar.date(byAdding: .day, value: dayOffset, to: Date()) ?? Date()
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.timeZone = .current
+    formatter.timeZone = timeZone
     formatter.dateFormat = "yyyy-MM-dd"
-    return formatter.string(from: Date())
+    return formatter.string(from: date)
   }
 }
 

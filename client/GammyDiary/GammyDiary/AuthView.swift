@@ -99,6 +99,19 @@ struct AuthView: View {
     .padding(GammyTheme.Spacing.xl)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .gammyGlassBackground()
+    .alert(
+      String(localized: "Please sign in again"),
+      isPresented: Binding(
+        get: { auth.showReloginRequiredModal },
+        set: { auth.showReloginRequiredModal = $0 }
+      )
+    ) {
+      Button(String(localized: "OK")) {
+        auth.acknowledgeReloginRequiredModal()
+      }
+    } message: {
+      Text(String(localized: "There was an error. Please sign in again."))
+    }
   }
 
   private func emailPrimaryAction() {

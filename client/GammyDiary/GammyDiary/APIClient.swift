@@ -17,6 +17,15 @@ extension Notification.Name {
   /// API 401 veya geçersiz JWT (kullanıcı silinmiş vb.); `AuthViewModel` dinleyip çıkış yapar.
   static let gammySessionInvalid = Notification.Name("gammySessionInvalid")
   static let gammyTimelineNeedsRefresh = Notification.Name("gammyTimelineNeedsRefresh")
+  /// `userInfo`: `entryDate` (`yyyy-MM-dd`), isteğe bağlı `viewerIanaTimezone` — karttan Create akışı.
+  static let gammyOpenDiaryCreation = Notification.Name("gammyOpenDiaryCreation")
+  /// Ardışık `/api/me` hatası veya benzeri; çıkış + girişte bilgilendirme modalı.
+  static let gammyReloginRequired = Notification.Name("gammyReloginRequired")
+}
+
+enum GammyNotificationUserInfoKey {
+  static let entryDate = "entryDate"
+  static let viewerIanaTimezone = "viewerIanaTimezone"
 }
 
 struct MeResponse: Decodable {
