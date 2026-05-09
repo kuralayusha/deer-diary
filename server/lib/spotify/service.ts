@@ -6,6 +6,12 @@ import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
 const ACCOUNTS = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
 
+export type SpotifyAlbumImageJson = {
+  url: string;
+  height: number | null;
+  width: number | null;
+};
+
 export type SpotifySearchTrackJson = {
   id: string;
   name: string;
@@ -13,6 +19,8 @@ export type SpotifySearchTrackJson = {
   uri: string;
   preview_url: string | null;
   external_urls: { spotify?: string };
+  duration_ms: number;
+  album: { name: string; images: SpotifyAlbumImageJson[] };
 };
 
 type SpotifyAdminRow = {
@@ -141,6 +149,28 @@ async function spotifyFetchJson<T>(
   return json;
 }
 
+function mapTrackAlbumImages(item: Record<string, unknown>): SpotifyAlbumImageJson[] {
+  const raw = item.album;
+  if (!raw || typeof raw !== "object") return [];
+  const album = raw as { images?: unknown };
+  if (!Array.isArray(album.images)) return [];
+  return album.images
+    .filter((im): im is Record<string, unknown> => im !== null && typeof im === "object")
+    .map((im) => ({
+      url: typeof im.url === "string" ? im.url : "",
+      height: typeof im.height === "number" ? im.height : null,
+      width: typeof im.width === "number" ? im.width : null,
+    }))
+    .filter((im) => im.url.length > 0);
+}
+
+function mapTrackAlbumName(item: Record<string, unknown>): string {
+  const raw = item.album;
+  if (!raw || typeof raw !== "object") return "";
+  const name = (raw as { name?: unknown }).name;
+  return typeof name === "string" ? name : "";
+}
+
 export async function searchTracksRaw(
   query: string,
 ): Promise<SpotifySearchTrackJson[]> {
@@ -169,6 +199,11 @@ export async function searchTracksRaw(
       item.external_urls && typeof item.external_urls === "object"
         ? (item.external_urls as { spotify?: string })
         : {},
+    duration_ms: typeof item.duration_ms === "number" ? item.duration_ms : 0,
+    album: {
+      name: mapTrackAlbumName(item),
+      images: mapTrackAlbumImages(item),
+    },
   })).filter((t) => t.id && t.uri.startsWith("spotify:track:"));
 }
 

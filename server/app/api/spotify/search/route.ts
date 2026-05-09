@@ -23,6 +23,8 @@ export async function GET(request: Request) {
         uri: t.uri,
         preview_url: t.preview_url,
         external_urls: t.external_urls,
+        duration_ms: t.duration_ms,
+        album: t.album,
       })),
     });
   } catch (e) {
