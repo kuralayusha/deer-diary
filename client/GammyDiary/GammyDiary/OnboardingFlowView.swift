@@ -43,7 +43,11 @@ struct OnboardingFlowView: View {
           }
           GammyFeedback.stepChanged()
         },
-        isBottomBackDisabled: isBusy
+        isBottomBackDisabled: isBusy,
+        onBackgroundTap: {
+          isNameFocused = false
+          GammyKeyboard.dismiss()
+        }
       )
       .animation(flowAnimation, value: step)
       .gammyGlassBackground()

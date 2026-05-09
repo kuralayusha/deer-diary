@@ -154,9 +154,11 @@ struct GammySecondaryButtonStyle: ButtonStyle {
 }
 
 /// `GammySteppedFlowChrome` ana CTA: Continue (gradient) ve Skip (gri) — ternary ile iki `ButtonStyle` karıştırılamadığı için tek tür.
-/// `AnyView` ile sarılmış alt stillerde `\.isEnabled` bazen iletilmediği için `Group` kullanılır.
+/// İç içe `ButtonStyle().makeBody` çağrılarında `\.isEnabled` iletilmediği için üst stilden açıkça aktarılır (`.disabled` görünümü).
 struct GammyFlowPrimaryOrMutedButtonStyle: ButtonStyle {
   var isMuted: Bool
+
+  @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
     Group {
@@ -166,6 +168,7 @@ struct GammyFlowPrimaryOrMutedButtonStyle: ButtonStyle {
         GammyPrimaryButtonStyle().makeBody(configuration: configuration)
       }
     }
+    .environment(\.isEnabled, isEnabled)
   }
 }
 
@@ -218,6 +221,18 @@ extension View {
   func gammyGlassBackground() -> some View { modifier(GammyGlassBackground()) }
   func gammyCard() -> some View { modifier(GammyCardStyle()) }
   func gammyInputField() -> some View { modifier(GammyInputFieldStyle()) }
+}
+
+/// Klavyeyi programatik olarak kapatır (`FocusState` ile birlikte odak da sıfırlanmalıdır).
+enum GammyKeyboard {
+  static func dismiss() {
+    UIApplication.shared.sendAction(
+      #selector(UIResponder.resignFirstResponder),
+      to: nil,
+      from: nil,
+      for: nil
+    )
+  }
 }
 
 enum GammyFeedback {

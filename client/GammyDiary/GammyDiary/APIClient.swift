@@ -83,12 +83,15 @@ struct DiaryEntryDTO: Decodable {
   let pairId: UUID
   let entryDate: String
   let authorUserId: UUID
-  let moodScore: Int?
+  let moodStressedRelaxed: Int
+  let moodSadHappy: Int
+  let moodTiredEnergetic: Int
   let photoDailyUrls: [String]
   let photoFoodUrls: [String]
   let photoOutfitUrls: [String]
   let journalHighlight: String?
   let journalLowlight: String?
+  let journalDaily: String?
   let spotifyTrackUrl: String?
   let submittedAt: String
   let createdAt: String
@@ -370,6 +373,46 @@ enum APIClient {
     return try jsonDecoder.decode(DiaryEntryResponse.self, from: response).diaryEntry
   }
 
+  struct SpotifyTrackSearchResult: Decodable, Identifiable {
+    struct Artist: Decodable {
+      let name: String
+    }
+
+    struct ExternalUrls: Decodable {
+      let spotify: String?
+    }
+
+    let id: String
+    let name: String
+    let artists: [Artist]
+    let uri: String
+    let previewUrl: String?
+    let externalUrls: ExternalUrls?
+
+    enum CodingKeys: String, CodingKey {
+      case id, name, artists, uri
+      case previewUrl = "preview_url"
+      case externalUrls = "external_urls"
+    }
+  }
+
+  private struct SpotifySearchTracksResponse: Decodable {
+    let tracks: [SpotifyTrackSearchResult]
+  }
+
+  static func searchSpotifyTracks(session: Session, query: String) async throws -> [SpotifyTrackSearchResult] {
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.count >= 3 else { return [] }
+    let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? trimmed
+    let data = try await request(
+      path: "/api/spotify/search?q=\(encoded)",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(SpotifySearchTracksResponse.self, from: data).tracks
+  }
+
   static func signDiaryUpload(
     session: Session,
     pairId: UUID,
@@ -491,12 +534,15 @@ enum APIClient {
 
   struct DiaryEntryUpsertBody: Encodable {
     let entryDate: String
-    let moodScore: Int?
+    let moodStressedRelaxed: Int
+    let moodSadHappy: Int
+    let moodTiredEnergetic: Int
     let photoDailyUrls: [String]
     let photoFoodUrls: [String]
     let photoOutfitUrls: [String]
     let journalHighlight: String?
     let journalLowlight: String?
+    let journalDaily: String?
     let spotifyTrackUrl: String?
   }
 

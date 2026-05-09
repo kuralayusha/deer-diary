@@ -22,7 +22,15 @@ struct AuthView: View {
   @State private var appleRawNonce: String?
 
   var body: some View {
-    VStack(spacing: GammyTheme.Spacing.lg) {
+    ZStack(alignment: .top) {
+      Color.clear
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+          GammyKeyboard.dismiss()
+        }
+
+      VStack(spacing: GammyTheme.Spacing.lg) {
       Text(String(localized: "Gammy Diary"))
         .font(GammyTheme.Typography.hero)
         .foregroundStyle(GammyTheme.onSurface)
@@ -94,9 +102,10 @@ struct AuthView: View {
       .disabled(auth.isBusy)
 
       Spacer(minLength: 0)
+      }
+      .gammyCard()
+      .padding(GammyTheme.Spacing.xl)
     }
-    .gammyCard()
-    .padding(GammyTheme.Spacing.xl)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .gammyGlassBackground()
     .alert(

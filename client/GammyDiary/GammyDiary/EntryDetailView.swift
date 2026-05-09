@@ -139,7 +139,7 @@ struct EntryDetailView: View {
         Text(title)
           .font(.title3.weight(.semibold))
         Spacer()
-        moodChip(score: entry?.moodScore, accent: accent)
+        moodAxesSummary(entry: entry, accent: accent)
       }
 
       if let entry {
@@ -148,6 +148,7 @@ struct EntryDetailView: View {
         mediaSection(title: String(localized: "Food"), urls: entry.photoFoodUrls)
         textBlock(title: String(localized: "Highlight"), text: entry.journalHighlight)
         textBlock(title: String(localized: "Lowlight"), text: entry.journalLowlight)
+        textBlock(title: String(localized: "Diary"), text: entry.journalDaily)
       } else {
         Text(placeholder)
           .font(.subheadline)
@@ -163,14 +164,24 @@ struct EntryDetailView: View {
     .accessibilityLabel(Text(title))
   }
 
-  private func moodChip(score: Int?, accent: Color) -> some View {
-    let value = score ?? 0
-    return Text(score == nil ? String(localized: "No mood") : "Mood \(value)/10")
+  @ViewBuilder
+  private func moodAxesSummary(entry: DiaryEntryDTO?, accent: Color) -> some View {
+    if let entry {
+      VStack(alignment: .trailing, spacing: 2) {
+        Text("\(String(localized: "Stressed–Relaxed")) \(entry.moodStressedRelaxed)")
+        Text("\(String(localized: "Sad–Happy")) \(entry.moodSadHappy)")
+        Text("\(String(localized: "Tired–Energetic")) \(entry.moodTiredEnergetic)")
+      }
       .font(.caption.weight(.semibold))
       .foregroundStyle(accent)
-      .padding(.horizontal, 10)
-      .padding(.vertical, 6)
-      .background(Capsule().fill(accent.opacity(0.12)))
+    } else {
+      Text(String(localized: "No mood"))
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(accent)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(accent.opacity(0.12)))
+    }
   }
 
   @ViewBuilder
@@ -232,6 +243,8 @@ struct EntryDetailView: View {
         Text(text)
           .font(.body)
           .foregroundStyle(GammyTheme.onSurface)
+          .multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
   }

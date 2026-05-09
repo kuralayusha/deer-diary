@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import PhotosUI
+import SafariServices
 import Supabase
 import SwiftUI
 import UIKit
@@ -10,6 +11,20 @@ private enum DiaryPhotoKind: String, CaseIterable {
   case daily
   case outfit
   case food
+}
+
+private enum DiaryJournalRules {
+  static let minChars = 50
+  static let maxChars = 50_000
+
+  /// CRLF → LF; **ardışık boş satırlar** için en fazla tek boş satır (`\n\n`). İki satırda metin varsa aradaki tek `\n` korunur.
+  static func normalizeNewlines(_ raw: String) -> String {
+    var s = raw.replacingOccurrences(of: "\r\n", with: "\n")
+    s = s.replacingOccurrences(of: "\r", with: "\n")
+    guard let regex = try? NSRegularExpression(pattern: "\n{3,}", options: []) else { return s }
+    let range = NSRange(s.startIndex..., in: s)
+    return regex.stringByReplacingMatches(in: s, options: [], range: range, withTemplate: "\n\n")
+  }
 }
 
 private struct DiarySelectedImage: Identifiable {
@@ -27,9 +42,17 @@ private struct DiaryEntryDraft {
   var dailyPhotos: [DiarySelectedImage] = []
   var outfitPhotos: [DiarySelectedImage] = []
   var foodPhotos: [DiarySelectedImage] = []
-  var moodScore: Int = 5
+  var moodStressedRelaxed: Int = 5
+  var moodSadHappy: Int = 5
+  var moodTiredEnergetic: Int = 5
   var journalHighlight = ""
   var journalLowlight = ""
+  /// Serbest günlük metni (`journal_daily` API).
+  var journalDaily = ""
+  /// `spotify:track:…` URI — `diary_entries.spotify_track_url`.
+  var spotifyTrackUri: String?
+  var spotifyTrackSummary: String?
+  var spotifyPreviewUrlString: String?
 }
 
 @MainActor
@@ -40,20 +63,35 @@ private final class DiaryCreationViewModel: ObservableObject {
   @Published var errorMessage: String?
 
   let steps: [String] = [
-    String(localized: "Add your daily photo"),
-    String(localized: "Optional outfit photo"),
-    String(localized: "Optional food photo"),
     String(localized: "How was your mood?"),
+    String(localized: "Daily photo"),
     String(localized: "Best moment"),
     String(localized: "Hardest moment"),
+    String(localized: "Your diary"),
+    String(localized: "Food photo"),
+    String(localized: "Outfit photo"),
+    String(localized: "Daily song"),
+    String(localized: "Review"),
   ]
 
   var isLastStep: Bool { currentStepIndex == steps.count - 1 }
 
   func validateCurrentStep() -> Bool {
-    if currentStepIndex == 0, draft.dailyPhotos.isEmpty {
+    if currentStepIndex == 1, draft.dailyPhotos.isEmpty {
       errorMessage = String(localized: "Please add at least one daily photo.")
       return false
+    }
+    if currentStepIndex == 4 {
+      let normalized = DiaryJournalRules.normalizeNewlines(draft.journalDaily)
+      let trimmedCount = normalized.trimmingCharacters(in: .whitespacesAndNewlines).count
+      if trimmedCount < DiaryJournalRules.minChars {
+        errorMessage = String(localized: "Please write at least 50 characters for your diary.")
+        return false
+      }
+      if normalized.count > DiaryJournalRules.maxChars {
+        errorMessage = String(localized: "Diary entry must be at most 50,000 characters.")
+        return false
+      }
     }
     errorMessage = nil
     return true
@@ -71,7 +109,14 @@ struct DiaryCreationFlowView: View {
   @State private var selectedDailyItems: [PhotosPickerItem] = []
   @State private var selectedOutfitItems: [PhotosPickerItem] = []
   @State private var selectedFoodItems: [PhotosPickerItem] = []
-  @State private var moodSliderValue = 5.0
+  @State private var moodSliderStressedRelaxed = 5.0
+  @State private var moodSliderSadHappy = 5.0
+  @State private var moodSliderTiredEnergetic = 5.0
+  @State private var spotifySearchQuery = ""
+  @State private var spotifyResults: [APIClient.SpotifyTrackSearchResult] = []
+  @State private var spotifySearchLoading = false
+  @State private var spotifySearchTask: Task<Void, Never>?
+  @State private var safariSheetItem: SpotifyPreviewSafariItem?
   @FocusState private var focusedField: FocusField?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -82,6 +127,7 @@ struct DiaryCreationFlowView: View {
   private enum FocusField: Hashable {
     case highlight
     case lowlight
+    case diaryBody
   }
 
   init(
@@ -113,18 +159,34 @@ struct DiaryCreationFlowView: View {
     reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.86)
   }
 
+  private var normalizedJournalDaily: String {
+    DiaryJournalRules.normalizeNewlines(vm.draft.journalDaily)
+  }
+
+  private var trimmedJournalDailyCount: Int {
+    normalizedJournalDaily.trimmingCharacters(in: .whitespacesAndNewlines).count
+  }
+
+  private var isJournalDailyStepValid: Bool {
+    let trimmedCount = trimmedJournalDailyCount
+    guard trimmedCount >= DiaryJournalRules.minChars else { return false }
+    return normalizedJournalDaily.count <= DiaryJournalRules.maxChars
+  }
+
   private var primaryDisabled: Bool {
-    vm.currentStepIndex == 0 && vm.draft.dailyPhotos.isEmpty
+    if vm.currentStepIndex == 1 && vm.draft.dailyPhotos.isEmpty { return true }
+    if vm.currentStepIndex == 4 && !isJournalDailyStepValid { return true }
+    return false
   }
 
   private var isOptionalPhotoStep: Bool {
-    vm.currentStepIndex == 1 || vm.currentStepIndex == 2
+    vm.currentStepIndex == 5 || vm.currentStepIndex == 6
   }
 
   private var optionalStepHasPhotos: Bool {
     switch vm.currentStepIndex {
-    case 1: return !vm.draft.outfitPhotos.isEmpty
-    case 2: return !vm.draft.foodPhotos.isEmpty
+    case 5: return !vm.draft.foodPhotos.isEmpty
+    case 6: return !vm.draft.outfitPhotos.isEmpty
     default: return false
     }
   }
@@ -135,14 +197,19 @@ struct DiaryCreationFlowView: View {
   }
 
   private var diaryPrimaryTitle: String {
-    if vm.isLastStep { return String(localized: "Finish") }
+    if vm.isLastStep { return String(localized: "Done") }
     if primaryUsesMutedStyle { return String(localized: "Skip") }
     return String(localized: "Continue")
   }
 
   private var primaryAccessibilityHint: String? {
     if primaryDisabled {
-      return String(localized: "Add at least one daily photo to continue.")
+      if vm.currentStepIndex == 1 {
+        return String(localized: "Add at least one daily photo to continue.")
+      }
+      if vm.currentStepIndex == 4 {
+        return String(localized: "Write between 50 and 50,000 characters for your diary to continue.")
+      }
     }
     if primaryUsesMutedStyle {
       return String(localized: "Skips adding photos for this step.")
@@ -172,7 +239,11 @@ struct DiaryCreationFlowView: View {
       showsBottomBack: vm.currentStepIndex > 0,
       onBottomBack: { runBackStep() },
       isBottomBackDisabled: vm.isBusy,
-      primaryUsesMutedStyle: primaryUsesMutedStyle
+      primaryUsesMutedStyle: primaryUsesMutedStyle,
+      onBackgroundTap: {
+        focusedField = nil
+        GammyKeyboard.dismiss()
+      }
     )
     .animation(flowAnimation, value: vm.currentStepIndex)
     .gammyGlassBackground()
@@ -180,16 +251,11 @@ struct DiaryCreationFlowView: View {
     .navigationBarTitleDisplayMode(.inline)
     .onAppear {
       applyInitialEntryDateIfNeeded()
-      moodSliderValue = Double(vm.draft.moodScore)
+      syncMoodSlidersFromDraft()
     }
     .onChange(of: vm.currentStepIndex) { _, newValue in
-      if newValue == 3 {
-        moodSliderValue = Double(vm.draft.moodScore)
-      }
-      if newValue == 4 {
-        focusedField = .highlight
-      } else if newValue == 5 {
-        focusedField = .lowlight
+      if newValue == 0 {
+        syncMoodSlidersFromDraft()
       }
     }
     .onChange(of: selectedDailyItems) { _, _ in
@@ -225,17 +291,23 @@ struct DiaryCreationFlowView: View {
   private func stepSubtitle(for index: Int) -> String {
     switch index {
     case 0:
-      return String(localized: "Add at least one photo for this entry.")
+      return String(localized: "Each scale goes from 0 to 10; 5 is neutral. Adjust stress, happiness, and energy.")
     case 1:
-      return String(localized: "Add an outfit snap if you’d like, or tap Skip below to continue.")
+      return String(localized: "Add at least one photo for this entry.")
     case 2:
-      return String(localized: "Add a food photo if you’d like, or tap Skip below to continue.")
-    case 3:
-      return String(localized: "Drag the slider to capture how the day felt overall.")
-    case 4:
       return String(localized: "Optional — a sentence about the highlight of your day.")
-    default:
+    case 3:
       return String(localized: "Optional — a sentence about the toughest moment.")
+    case 4:
+      return String(localized: "Required — at least 50 characters, at most 50,000. Leading or trailing spaces don’t count.")
+    case 5:
+      return String(localized: "Add a food photo if you’d like, or tap Skip below to continue.")
+    case 6:
+      return String(localized: "Add an outfit snap if you’d like, or tap Skip below to continue.")
+    case 7:
+      return String(localized: "Search Spotify (3+ characters), pick a track, or skip.")
+    default:
+      return String(localized: "Check everything looks right, then save your entry.")
     }
   }
 
@@ -295,17 +367,23 @@ struct DiaryCreationFlowView: View {
   private var stepBody: some View {
     switch vm.currentStepIndex {
     case 0:
-      photoStep(kind: .daily, selection: $selectedDailyItems, images: vm.draft.dailyPhotos)
-    case 1:
-      photoStep(kind: .outfit, selection: $selectedOutfitItems, images: vm.draft.outfitPhotos)
-    case 2:
-      photoStep(kind: .food, selection: $selectedFoodItems, images: vm.draft.foodPhotos)
-    case 3:
       moodStep
-    case 4:
+    case 1:
+      photoStep(kind: .daily, selection: $selectedDailyItems, images: vm.draft.dailyPhotos)
+    case 2:
       highlightStep
-    default:
+    case 3:
       lowlightStep
+    case 4:
+      journalDailyStep
+    case 5:
+      photoStep(kind: .food, selection: $selectedFoodItems, images: vm.draft.foodPhotos)
+    case 6:
+      photoStep(kind: .outfit, selection: $selectedOutfitItems, images: vm.draft.outfitPhotos)
+    case 7:
+      dailySongStep
+    default:
+      diaryOverviewStep
     }
   }
 
@@ -343,23 +421,70 @@ struct DiaryCreationFlowView: View {
   }
 
   private var moodStep: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
+      moodAxisSlider(
+        leftLabel: String(localized: "Stressed"),
+        rightLabel: String(localized: "Relaxed"),
+        value: $moodSliderStressedRelaxed,
+        accessibilityLabel: String(localized: "Stressed to relaxed"),
+        onEditingEnded: { vm.draft.moodStressedRelaxed = Int(moodSliderStressedRelaxed.rounded()) }
+      )
+      moodAxisSlider(
+        leftLabel: String(localized: "Sad"),
+        rightLabel: String(localized: "Happy"),
+        value: $moodSliderSadHappy,
+        accessibilityLabel: String(localized: "Sad to happy"),
+        onEditingEnded: { vm.draft.moodSadHappy = Int(moodSliderSadHappy.rounded()) }
+      )
+      moodAxisSlider(
+        leftLabel: String(localized: "Tired"),
+        rightLabel: String(localized: "Energetic"),
+        value: $moodSliderTiredEnergetic,
+        accessibilityLabel: String(localized: "Tired to energetic"),
+        onEditingEnded: { vm.draft.moodTiredEnergetic = Int(moodSliderTiredEnergetic.rounded()) }
+      )
+    }
+  }
+
+  private func moodAxisSlider(
+    leftLabel: String,
+    rightLabel: String,
+    value: Binding<Double>,
+    accessibilityLabel: String,
+    onEditingEnded: @escaping () -> Void
+  ) -> some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
+      HStack {
+        Text(leftLabel)
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.onSurfaceSecondary)
+        Spacer()
+        Text(rightLabel)
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.onSurfaceSecondary)
+      }
       Slider(
-        value: $moodSliderValue,
-        in: 1 ... 10,
+        value: value,
+        in: 0 ... 10,
         step: 1,
         onEditingChanged: { isEditing in
           if !isEditing {
-            vm.draft.moodScore = Int(moodSliderValue.rounded())
+            onEditingEnded()
           }
         }
       )
-      .accessibilityLabel(String(localized: "Mood score"))
+      .accessibilityLabel(accessibilityLabel)
 
-      Text("\(Int(moodSliderValue.rounded()))/10")
+      Text("\(Int(value.wrappedValue.rounded()))/10")
         .font(GammyTheme.Typography.footnote)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
     }
+  }
+
+  private func syncMoodSlidersFromDraft() {
+    moodSliderStressedRelaxed = Double(vm.draft.moodStressedRelaxed)
+    moodSliderSadHappy = Double(vm.draft.moodSadHappy)
+    moodSliderTiredEnergetic = Double(vm.draft.moodTiredEnergetic)
   }
 
   private var highlightStep: some View {
@@ -389,6 +514,207 @@ struct DiaryCreationFlowView: View {
     }
   }
 
+  private var journalDailyBinding: Binding<String> {
+    Binding(
+      get: { vm.draft.journalDaily },
+      set: { vm.draft.journalDaily = String($0.prefix(DiaryJournalRules.maxChars)) }
+    )
+  }
+
+  private var journalDailyStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
+      Text(String(localized: "Today’s note"))
+        .font(GammyTheme.Typography.flowCardTitle)
+
+      TextField(
+        String(localized: "Write anything about your day…"),
+        text: journalDailyBinding,
+        axis: .vertical
+      )
+      .lineLimit(10 ... 28)
+      .gammyInputField()
+      .frame(maxHeight: 220, alignment: .topLeading)
+      .focused($focusedField, equals: .diaryBody)
+      .submitLabel(.next)
+
+      HStack {
+        Text("\(trimmedJournalDailyCount) / \(DiaryJournalRules.maxChars) · min \(DiaryJournalRules.minChars)")
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(
+            isJournalDailyStepValid ? GammyTheme.onSurfaceSecondary : GammyTheme.error
+          )
+        Spacer(minLength: 0)
+      }
+
+      if trimmedJournalDailyCount > 0, trimmedJournalDailyCount < DiaryJournalRules.minChars {
+        Text(String(localized: "Keep typing — at least 50 characters required."))
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.error)
+      }
+    }
+  }
+
+  private var dailySongStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
+      Text(String(localized: "Soundtrack"))
+        .font(GammyTheme.Typography.flowCardTitle)
+
+      if let summary = vm.draft.spotifyTrackSummary, vm.draft.spotifyTrackUri != nil {
+        VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
+          Text(summary)
+            .font(GammyTheme.Typography.body)
+            .foregroundStyle(GammyTheme.onSurfaceSecondary)
+
+          HStack(spacing: GammyTheme.Spacing.sm) {
+            if let p = vm.draft.spotifyPreviewUrlString,
+              let u = URL(string: p)
+            {
+              Button(String(localized: "Preview clip")) {
+                safariSheetItem = SpotifyPreviewSafariItem(url: u)
+              }
+              .buttonStyle(GammySecondaryButtonStyle())
+            }
+
+            Button(String(localized: "Clear selection")) {
+              vm.draft.spotifyTrackUri = nil
+              vm.draft.spotifyTrackSummary = nil
+              vm.draft.spotifyPreviewUrlString = nil
+            }
+            .buttonStyle(GammySecondaryButtonStyle())
+          }
+        }
+      }
+
+      TextField(String(localized: "Search artist or song…"), text: $spotifySearchQuery)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .gammyInputField()
+        .onChange(of: spotifySearchQuery) { _, newValue in
+          spotifySearchTask?.cancel()
+          let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+          if trimmed.count < 3 {
+            spotifyResults = []
+            spotifySearchLoading = false
+            return
+          }
+
+          spotifySearchTask = Task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+              spotifySearchLoading = true
+              vm.errorMessage = nil
+            }
+            do {
+              let r = try await APIClient.searchSpotifyTracks(session: session, query: newValue)
+              await MainActor.run {
+                spotifySearchLoading = false
+                spotifyResults = r
+              }
+            } catch {
+              await MainActor.run {
+                spotifySearchLoading = false
+                vm.errorMessage = error.localizedDescription
+              }
+            }
+          }
+        }
+
+      if spotifySearchLoading {
+        ProgressView()
+          .padding(.vertical, GammyTheme.Spacing.sm)
+      }
+
+      if !spotifyResults.isEmpty {
+        VStack(alignment: .leading, spacing: GammyTheme.Spacing.xs) {
+          ForEach(spotifyResults) { track in
+            Button {
+              let artists = track.artists.map(\.name).joined(separator: ", ")
+              vm.draft.spotifyTrackUri = track.uri
+              vm.draft.spotifyTrackSummary = artists.isEmpty ? track.name : "\(artists) — \(track.name)"
+              vm.draft.spotifyPreviewUrlString = track.previewUrl
+              spotifyResults = []
+              spotifySearchQuery = ""
+              GammyFeedback.stepChanged()
+            } label: {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(track.name)
+                  .font(GammyTheme.Typography.bodyStrong)
+                  .foregroundStyle(GammyTheme.onSurface)
+                  .multilineTextAlignment(.leading)
+                Text(track.artists.map(\.name).joined(separator: ", "))
+                  .font(GammyTheme.Typography.footnote)
+                  .foregroundStyle(GammyTheme.onSurfaceSecondary)
+                  .multilineTextAlignment(.leading)
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(GammyTheme.Spacing.sm)
+              .background(GammyTheme.elevatedSurface.opacity(0.45))
+              .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+    }
+    .sheet(item: $safariSheetItem) { item in
+      SafariWebView(url: item.url)
+    }
+  }
+
+  private var diaryOverviewStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
+      overviewSummaryRow(
+        title: String(localized: "Daily photos"),
+        value: "\(vm.draft.dailyPhotos.count)"
+      )
+      overviewSummaryRow(
+        title: String(localized: "Food photos"),
+        value: "\(vm.draft.foodPhotos.count)"
+      )
+      overviewSummaryRow(
+        title: String(localized: "Outfit photos"),
+        value: "\(vm.draft.outfitPhotos.count)"
+      )
+      overviewSummaryRow(
+        title: String(localized: "Highlight"),
+        value: overviewSnippet(vm.draft.journalHighlight, empty: String(localized: "—"))
+      )
+      overviewSummaryRow(
+        title: String(localized: "Lowlight"),
+        value: overviewSnippet(vm.draft.journalLowlight, empty: String(localized: "—"))
+      )
+      overviewSummaryRow(
+        title: String(localized: "Diary"),
+        value: overviewSnippet(normalizedJournalDaily, empty: String(localized: "—"))
+      )
+      overviewSummaryRow(
+        title: String(localized: "Daily song"),
+        value: vm.draft.spotifyTrackSummary ?? String(localized: "Not selected")
+      )
+    }
+  }
+
+  private func overviewSnippet(_ text: String, empty: String) -> String {
+    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if t.isEmpty { return empty }
+    if t.count <= 100 { return t }
+    return String(t.prefix(100)) + "…"
+  }
+
+  private func overviewSummaryRow(title: String, value: String) -> some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.xxs) {
+      Text(title)
+        .font(GammyTheme.Typography.bodyStrong)
+      Text(value)
+        .font(GammyTheme.Typography.body)
+        .foregroundStyle(GammyTheme.onSurfaceSecondary)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   private func skipOptionalStep() {
     vm.errorMessage = nil
     withAnimation(flowAnimation) {
@@ -408,6 +734,11 @@ struct DiaryCreationFlowView: View {
 
   private func handleNext() async {
     guard !vm.isBusy else { return }
+    if vm.currentStepIndex == 0 {
+      vm.draft.moodStressedRelaxed = Int(moodSliderStressedRelaxed.rounded())
+      vm.draft.moodSadHappy = Int(moodSliderSadHappy.rounded())
+      vm.draft.moodTiredEnergetic = Int(moodSliderTiredEnergetic.rounded())
+    }
     guard vm.validateCurrentStep() else { return }
     if vm.isLastStep {
       await submit()
@@ -509,13 +840,16 @@ struct DiaryCreationFlowView: View {
 
       let body = APIClient.DiaryEntryUpsertBody(
         entryDate: vm.draft.entryDate,
-        moodScore: vm.draft.moodScore,
+        moodStressedRelaxed: vm.draft.moodStressedRelaxed,
+        moodSadHappy: vm.draft.moodSadHappy,
+        moodTiredEnergetic: vm.draft.moodTiredEnergetic,
         photoDailyUrls: dailyUrls,
         photoFoodUrls: foodUrls,
         photoOutfitUrls: outfitUrls,
         journalHighlight: vm.draft.journalHighlight.nilIfBlank,
         journalLowlight: vm.draft.journalLowlight.nilIfBlank,
-        spotifyTrackUrl: nil
+        journalDaily: DiaryJournalRules.normalizeNewlines(vm.draft.journalDaily).nilIfBlank,
+        spotifyTrackUrl: vm.draft.spotifyTrackUri
       )
 
       let todayEntries = try await APIClient.getDiaryEntries(
@@ -729,6 +1063,21 @@ private struct DiaryPhotoSourceSection: View {
       showCameraAccessDenied = true
     }
   }
+}
+
+private struct SpotifyPreviewSafariItem: Identifiable {
+  let url: URL
+  var id: String { url.absoluteString }
+}
+
+private struct SafariWebView: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> SFSafariViewController {
+    SFSafariViewController(url: url)
+  }
+
+  func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
 }
 
 private extension String {

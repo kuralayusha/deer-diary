@@ -24,22 +24,44 @@ struct GammySteppedFlowChrome<Content: View>: View {
   /// `true` ise ana buton gri/ikincil görünüm (Skip gibi); `false` ise gradient primary.
   var primaryUsesMutedStyle: Bool = false
 
+  /// İçerik altında geniş şeffaf katman; boş alana dokununca klavye kapanır (`nil` ise eklenmez).
+  var onBackgroundTap: (() -> Void)? = nil
+
   var body: some View {
     VStack(spacing: 0) {
       progressHeader
 
-      ScrollView {
-        content()
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, GammyTheme.Spacing.lg)
-          .padding(.top, GammyTheme.Spacing.md)
-          .padding(.bottom, GammyTheme.Spacing.xl)
+      GeometryReader { geo in
+        ScrollView {
+          Group {
+            if let onBackgroundTap {
+              ZStack(alignment: .topLeading) {
+                Color.clear
+                  .frame(minHeight: geo.size.height)
+                  .contentShape(Rectangle())
+                  .onTapGesture(perform: onBackgroundTap)
+                paddedScrollContent
+              }
+            } else {
+              paddedScrollContent
+            }
+          }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        .scrollDismissesKeyboard(.interactively)
       }
-      .scrollDismissesKeyboard(.interactively)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       primaryBar
     }
+  }
+
+  private var paddedScrollContent: some View {
+    content()
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, GammyTheme.Spacing.lg)
+      .padding(.top, GammyTheme.Spacing.md)
+      .padding(.bottom, GammyTheme.Spacing.xl)
   }
 
   private var progressHeader: some View {
