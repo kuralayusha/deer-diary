@@ -1,20 +1,26 @@
 import {
+  clampMoodAxis,
   validateOptionalUrlArray,
   validatePhotoDailyUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
+import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
+import { trySyncTrackToPairPlaylist } from "@/lib/spotify/service";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 type CreateBody = {
   entry_date: string;
-  mood_score?: number | null;
+  mood_stressed_relaxed?: number | null;
+  mood_sad_happy?: number | null;
+  mood_tired_energetic?: number | null;
   photo_daily_urls: string[];
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
   journal_highlight?: string | null;
   journal_lowlight?: string | null;
+  journal_daily?: string | null;
   spotify_track_url?: string | null;
 };
 
@@ -97,12 +103,15 @@ export async function POST(
     pair_id: pairId,
     entry_date: body.entry_date,
     author_user_id: authorId,
-    mood_score: body.mood_score ?? null,
+    mood_stressed_relaxed: clampMoodAxis(body.mood_stressed_relaxed),
+    mood_sad_happy: clampMoodAxis(body.mood_sad_happy),
+    mood_tired_energetic: clampMoodAxis(body.mood_tired_energetic),
     photo_daily_urls: body.photo_daily_urls,
     photo_food_urls: body.photo_food_urls ?? [],
     photo_outfit_urls: body.photo_outfit_urls ?? [],
     journal_highlight: body.journal_highlight ?? null,
     journal_lowlight: body.journal_lowlight ?? null,
+    journal_daily: body.journal_daily ?? null,
     spotify_track_url: body.spotify_track_url ?? null,
   };
 
@@ -117,6 +126,10 @@ export async function POST(
       return jsonError(409, "An entry already exists for this date and author");
     }
     return jsonError(500, error.message);
+  }
+
+  if (resolveSpotifyTrackUri(body.spotify_track_url ?? null) !== null) {
+    await trySyncTrackToPairPlaylist(pairId, data.spotify_track_url);
   }
 
   return jsonOk({ diary_entry: data }, { status: 201 });

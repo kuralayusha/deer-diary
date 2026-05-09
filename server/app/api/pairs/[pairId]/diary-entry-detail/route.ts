@@ -13,12 +13,15 @@ type DiaryEntryRow = {
   pair_id: string;
   entry_date: string;
   author_user_id: string;
-  mood_score: number | null;
+  mood_stressed_relaxed: number;
+  mood_sad_happy: number;
+  mood_tired_energetic: number;
   photo_daily_urls: string[];
   photo_food_urls: string[];
   photo_outfit_urls: string[];
   journal_highlight: string | null;
   journal_lowlight: string | null;
+  journal_daily: string | null;
   spotify_track_url: string | null;
   submitted_at: string;
   created_at: string;

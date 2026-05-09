@@ -1,20 +1,26 @@
 import {
+  clampMoodAxis,
   validateOptionalUrlArray,
   validatePhotoDailyUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
+import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
+import { trySyncTrackToPairPlaylist } from "@/lib/spotify/service";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 type PatchBody = {
   entry_date?: string;
-  mood_score?: number | null;
+  mood_stressed_relaxed?: number | null;
+  mood_sad_happy?: number | null;
+  mood_tired_energetic?: number | null;
   photo_daily_urls?: string[];
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
   journal_highlight?: string | null;
   journal_lowlight?: string | null;
+  journal_daily?: string | null;
   spotify_track_url?: string | null;
 };
 
@@ -87,12 +93,23 @@ export async function PATCH(
   const updates: Record<string, unknown> = {};
 
   if (body.entry_date !== undefined) updates.entry_date = body.entry_date;
-  if (body.mood_score !== undefined) updates.mood_score = body.mood_score;
+  if (body.mood_stressed_relaxed !== undefined) {
+    updates.mood_stressed_relaxed = clampMoodAxis(body.mood_stressed_relaxed);
+  }
+  if (body.mood_sad_happy !== undefined) {
+    updates.mood_sad_happy = clampMoodAxis(body.mood_sad_happy);
+  }
+  if (body.mood_tired_energetic !== undefined) {
+    updates.mood_tired_energetic = clampMoodAxis(body.mood_tired_energetic);
+  }
   if (body.journal_highlight !== undefined) {
     updates.journal_highlight = body.journal_highlight;
   }
   if (body.journal_lowlight !== undefined) {
     updates.journal_lowlight = body.journal_lowlight;
+  }
+  if (body.journal_daily !== undefined) {
+    updates.journal_daily = body.journal_daily;
   }
   if (body.spotify_track_url !== undefined) {
     updates.spotify_track_url = body.spotify_track_url;
@@ -137,6 +154,14 @@ export async function PATCH(
     .single();
 
   if (error) return jsonError(500, error.message);
+
+  if (
+    "spotify_track_url" in body
+    && resolveSpotifyTrackUri(body.spotify_track_url ?? null) !== null
+  ) {
+    await trySyncTrackToPairPlaylist(pairId, data.spotify_track_url);
+  }
+
   return jsonOk({ diary_entry: data });
 }
 
