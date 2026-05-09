@@ -14,8 +14,17 @@ enum GammyTheme {
   static let elevatedSurface = Color.white.opacity(0.98)
   static let onSurface = Color(red: 24 / 255, green: 28 / 255, blue: 45 / 255)
   static let onSurfaceVariant = Color(red: 93 / 255, green: 102 / 255, blue: 128 / 255)
+  /// Supporting text (hints, captions); slightly stronger contrast than `onSurfaceVariant` for hierarchy.
+  static let onSurfaceSecondary = Color(red: 72 / 255, green: 78 / 255, blue: 102 / 255)
   static let outlineVariant = Color(red: 214 / 255, green: 220 / 255, blue: 237 / 255)
   static let surfaceContainerHigh = Color(red: 235 / 255, green: 240 / 255, blue: 252 / 255)
+
+  /// Gradient primary CTA devre dışı — düz gri-lavanta zemin; gradient ile karıştırılmaz.
+  static let primaryDisabledFill = Color(red: 206 / 255, green: 211 / 255, blue: 228 / 255)
+  static let primaryDisabledForeground = Color(red: 118 / 255, green: 124 / 255, blue: 148 / 255)
+  /// İkincil / Skip devre dışı — soluk yüzey + soluk çerçeve.
+  static let secondaryDisabledFill = Color(red: 232 / 255, green: 236 / 255, blue: 244 / 255)
+  static let secondaryDisabledForeground = Color(red: 148 / 255, green: 154 / 255, blue: 172 / 255)
 
   enum Radius {
     static let sm: CGFloat = 12
@@ -40,6 +49,10 @@ enum GammyTheme {
     static let body = Font.system(size: 17, weight: .regular, design: .default)
     static let bodyStrong = Font.system(size: 17, weight: .semibold, design: .default)
     static let footnote = Font.system(size: 13, weight: .regular, design: .default)
+    /// Dynamic Type uyumlu çok adımlı akış başlıkları.
+    static let flowStepTitle = Font.title2.weight(.semibold)
+    static let flowCardTitle = Font.title3.weight(.semibold)
+    static let flowSupporting = Font.subheadline
   }
 }
 
@@ -78,23 +91,37 @@ struct GammyPrimaryButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(GammyTheme.Typography.bodyStrong)
-      .foregroundStyle(.white.opacity(isEnabled ? 1 : 0.75))
+      .foregroundStyle(isEnabled ? Color.white : GammyTheme.primaryDisabledForeground)
       .padding(.vertical, GammyTheme.Spacing.sm)
       .frame(maxWidth: .infinity)
       .background(
         RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
-          .fill(
-            LinearGradient(
-              colors: [GammyTheme.primary, GammyTheme.secondary],
-              startPoint: .topLeading,
-              endPoint: .bottomTrailing
-            )
-          )
+          .fill(primaryFill())
       )
-      .scaleEffect(configuration.isPressed ? 0.985 : 1)
-      .opacity(isEnabled ? 1 : 0.6)
-      .shadow(color: GammyTheme.primary.opacity(configuration.isPressed ? 0.16 : 0.28), radius: 12, y: 6)
+      .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
+      .shadow(
+        color: isEnabled
+          ? GammyTheme.primary.opacity(configuration.isPressed ? 0.16 : 0.28)
+          : .clear,
+        radius: 12,
+        y: 6
+      )
       .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+  }
+
+  private func primaryFill() -> LinearGradient {
+    if isEnabled {
+      return LinearGradient(
+        colors: [GammyTheme.primary, GammyTheme.secondary],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+    }
+    return LinearGradient(
+      colors: [GammyTheme.primaryDisabledFill, GammyTheme.primaryDisabledFill],
+      startPoint: .topLeading,
+      endPoint: .bottomTrailing
+    )
   }
 }
 
@@ -103,18 +130,70 @@ struct GammySecondaryButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(GammyTheme.Typography.bodyStrong)
-      .foregroundStyle(GammyTheme.onSurface.opacity(isEnabled ? 1 : 0.65))
+      .foregroundStyle(isEnabled ? GammyTheme.onSurface : GammyTheme.secondaryDisabledForeground)
       .padding(.vertical, GammyTheme.Spacing.sm)
       .frame(maxWidth: .infinity)
       .background(
         RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
-          .fill(GammyTheme.elevatedSurface.opacity(configuration.isPressed ? 0.78 : 0.98))
+          .fill(
+            isEnabled
+              ? GammyTheme.elevatedSurface.opacity(configuration.isPressed ? 0.78 : 0.98)
+              : GammyTheme.secondaryDisabledFill
+          )
       )
       .overlay(
         RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
-          .stroke(GammyTheme.outlineVariant.opacity(0.8), lineWidth: 1)
+          .stroke(
+            GammyTheme.outlineVariant.opacity(isEnabled ? 0.8 : 0.45),
+            lineWidth: 1
+          )
       )
-      .scaleEffect(configuration.isPressed ? 0.99 : 1)
+      .scaleEffect(configuration.isPressed && isEnabled ? 0.99 : 1)
+      .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+  }
+}
+
+/// `GammySteppedFlowChrome` ana CTA: Continue (gradient) ve Skip (gri) — ternary ile iki `ButtonStyle` karıştırılamadığı için tek tür.
+/// `AnyView` ile sarılmış alt stillerde `\.isEnabled` bazen iletilmediği için `Group` kullanılır.
+struct GammyFlowPrimaryOrMutedButtonStyle: ButtonStyle {
+  var isMuted: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    Group {
+      if isMuted {
+        GammySecondaryButtonStyle().makeBody(configuration: configuration)
+      } else {
+        GammyPrimaryButtonStyle().makeBody(configuration: configuration)
+      }
+    }
+  }
+}
+
+/// Alt çubukta Continue’nın yanında kullanım için — tam genişlik kaplamaz (geri küçük alan).
+struct GammyCompactSecondaryButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var isEnabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(GammyTheme.Typography.bodyStrong)
+      .foregroundStyle(isEnabled ? GammyTheme.onSurface : GammyTheme.secondaryDisabledForeground)
+      .padding(.horizontal, GammyTheme.Spacing.md)
+      .padding(.vertical, GammyTheme.Spacing.sm)
+      .background(
+        RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
+          .fill(
+            isEnabled
+              ? GammyTheme.elevatedSurface.opacity(configuration.isPressed ? 0.78 : 0.98)
+              : GammyTheme.secondaryDisabledFill
+          )
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
+          .stroke(
+            GammyTheme.outlineVariant.opacity(isEnabled ? 0.8 : 0.45),
+            lineWidth: 1
+          )
+      )
+      .scaleEffect(configuration.isPressed && isEnabled ? 0.99 : 1)
       .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
   }
 }

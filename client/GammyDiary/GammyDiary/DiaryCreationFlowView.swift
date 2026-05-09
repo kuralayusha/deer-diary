@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 import PhotosUI
@@ -9,14 +10,6 @@ private enum DiaryPhotoKind: String, CaseIterable {
   case daily
   case outfit
   case food
-
-  var title: String {
-    switch self {
-    case .daily: return String(localized: "Daily photo")
-    case .outfit: return String(localized: "Optional outfit photo")
-    case .food: return String(localized: "Optional food photo")
-    }
-  }
 }
 
 private struct DiarySelectedImage: Identifiable {
@@ -25,6 +18,8 @@ private struct DiarySelectedImage: Identifiable {
   let rawData: Data
   let fileName: String
   let contentType: String
+  /// Galeri seçimi yenilendiğinde korunur (`loadSelectedPhotos` birleşimi).
+  var isFromCamera = false
 }
 
 private struct DiaryEntryDraft {
@@ -45,10 +40,12 @@ private final class DiaryCreationViewModel: ObservableObject {
   @Published var errorMessage: String?
 
   let steps: [String] = [
-    String(localized: "Step 1 - Daily photo"),
-    String(localized: "Step 2 - Optional outfit photo"),
-    String(localized: "Step 3 - Optional food photo"),
-    String(localized: "Step 4 - Mood & notes"),
+    String(localized: "Add your daily photo"),
+    String(localized: "Optional outfit photo"),
+    String(localized: "Optional food photo"),
+    String(localized: "How was your mood?"),
+    String(localized: "Best moment"),
+    String(localized: "Hardest moment"),
   ]
 
   var isLastStep: Bool { currentStepIndex == steps.count - 1 }
@@ -66,9 +63,7 @@ private final class DiaryCreationViewModel: ObservableObject {
 struct DiaryCreationFlowView: View {
   let session: Session
   let pairId: UUID
-  /// Karttan açıldığında API günü (`yyyy-MM-dd`); yoksa bugün/dün seçicide varsayılan bugün.
   let initialEntryDate: String?
-  /// Zaman çizelgesi ile aynı IANA TZ; bugün/dün ve kart günü bu takvime göre.
   let viewerIanaTimeZone: String?
   let onSubmitted: () async -> Void
 
@@ -79,6 +74,7 @@ struct DiaryCreationFlowView: View {
   @State private var moodSliderValue = 5.0
   @FocusState private var focusedField: FocusField?
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private let maxUploadPayloadBytes = 4_000_000
   private let preferredUploadBytes = 2_800_000
@@ -113,66 +109,88 @@ struct DiaryCreationFlowView: View {
     return tz
   }
 
-  private var progressCurrent: Double { Double(vm.currentStepIndex + 1) }
-  private var progressTotal: Double { Double(vm.steps.count) }
-  private var progressAccessibilityText: String {
-    "Step \(vm.currentStepIndex + 1) of \(vm.steps.count)"
+  private var flowAnimation: Animation {
+    reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.86)
   }
-  private var backButtonText: Text { Text(String(localized: "Back")) }
-  private var nextButtonText: Text {
-    vm.isLastStep ? Text(String(localized: "Finish")) : Text(String(localized: "Next"))
+
+  private var primaryDisabled: Bool {
+    vm.currentStepIndex == 0 && vm.draft.dailyPhotos.isEmpty
+  }
+
+  private var isOptionalPhotoStep: Bool {
+    vm.currentStepIndex == 1 || vm.currentStepIndex == 2
+  }
+
+  private var optionalStepHasPhotos: Bool {
+    switch vm.currentStepIndex {
+    case 1: return !vm.draft.outfitPhotos.isEmpty
+    case 2: return !vm.draft.foodPhotos.isEmpty
+    default: return false
+    }
+  }
+
+  /// Opsiyonel foto adımlarında veri yoksa ana CTA **Skip** (gri), varsa **Continue** (gradient).
+  private var primaryUsesMutedStyle: Bool {
+    isOptionalPhotoStep && !optionalStepHasPhotos
+  }
+
+  private var diaryPrimaryTitle: String {
+    if vm.isLastStep { return String(localized: "Finish") }
+    if primaryUsesMutedStyle { return String(localized: "Skip") }
+    return String(localized: "Continue")
+  }
+
+  private var primaryAccessibilityHint: String? {
+    if primaryDisabled {
+      return String(localized: "Add at least one daily photo to continue.")
+    }
+    if primaryUsesMutedStyle {
+      return String(localized: "Skips adding photos for this step.")
+    }
+    return nil
+  }
+
+  /// Nav bar: `Create Diary` + seçilen günün tarihi (menüden gelen `initialEntryDate` veya bugün).
+  private var createDiaryNavigationTitle: String {
+    let dayMonth = formattedDayMonth(for: vm.draft.entryDate)
+    return String(localized: "Create Diary — \(dayMonth)", comment: "Title with entry date, e.g. Create Diary — 09 May")
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
-        Text(String(localized: "Diary Creation"))
-          .font(GammyTheme.Typography.section)
-
-        entryDayPicker
-
-        ProgressView(value: progressCurrent, total: progressTotal)
-          .tint(GammyTheme.primary)
-          .accessibilityLabel(String(localized: "Diary creation progress"))
-          .accessibilityValue(progressAccessibilityText)
-
-        Text(vm.steps[vm.currentStepIndex])
-          .font(.headline)
-          .id(vm.currentStepIndex)
-
-        stepBody
-
-        errorView
-
-        HStack(spacing: GammyTheme.Spacing.sm) {
-          Button(action: runBackStep) {
-            backButtonText
-          }
-          .buttonStyle(GammySecondaryButtonStyle())
-          .disabled(vm.isBusy)
-
-          Spacer()
-
-          Button(action: runNextStep) {
-            nextButtonText
-          }
-          .buttonStyle(GammyPrimaryButtonStyle())
-          .disabled(vm.isBusy)
-        }
-      }
-    }
-    .gammyCard()
-    .padding(GammyTheme.Spacing.xl)
+    GammySteppedFlowChrome(
+      currentStepOneBased: vm.currentStepIndex + 1,
+      totalSteps: vm.steps.count,
+      progressAccessibilityLabel: String(localized: "Diary creation progress"),
+      content: { scrollContent },
+      primaryButtonTitle: diaryPrimaryTitle,
+      isPrimaryDisabled: primaryDisabled,
+      isPrimaryLoading: vm.isBusy,
+      onPrimaryTap: {
+        runPrimaryAction()
+      },
+      primaryAccessibilityHint: primaryAccessibilityHint,
+      showsBottomBack: vm.currentStepIndex > 0,
+      onBottomBack: { runBackStep() },
+      isBottomBackDisabled: vm.isBusy,
+      primaryUsesMutedStyle: primaryUsesMutedStyle
+    )
+    .animation(flowAnimation, value: vm.currentStepIndex)
     .gammyGlassBackground()
-    .navigationTitle(String(localized: "Create Diary"))
+    .navigationTitle(createDiaryNavigationTitle)
     .navigationBarTitleDisplayMode(.inline)
-    .scrollDismissesKeyboard(.interactively)
-    .onTapGesture {
-      focusedField = nil
-    }
     .onAppear {
       applyInitialEntryDateIfNeeded()
       moodSliderValue = Double(vm.draft.moodScore)
+    }
+    .onChange(of: vm.currentStepIndex) { _, newValue in
+      if newValue == 3 {
+        moodSliderValue = Double(vm.draft.moodScore)
+      }
+      if newValue == 4 {
+        focusedField = .highlight
+      } else if newValue == 5 {
+        focusedField = .lowlight
+      }
     }
     .onChange(of: selectedDailyItems) { _, _ in
       Task { await loadSelectedPhotos(kind: .daily) }
@@ -185,65 +203,109 @@ struct DiaryCreationFlowView: View {
     }
   }
 
-  private var entryDayPicker: some View {
-    let tz = entryTimeZone()
-    let today = Self.makeEntryDateString(dayOffset: 0, timeZone: tz)
-    let yesterday = Self.makeEntryDateString(dayOffset: -1, timeZone: tz)
-    return VStack(alignment: .leading, spacing: GammyTheme.Spacing.xs) {
-      Text(String(localized: "Which day?"))
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(GammyTheme.onSurfaceVariant)
-      Picker(String(localized: "Entry day"), selection: entryDayPickerBinding(today: today, yesterday: yesterday)) {
-        Text(String(localized: "Today")).tag(today)
-        Text(String(localized: "Yesterday")).tag(yesterday)
-      }
-      .pickerStyle(.segmented)
+  private var scrollContent: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
+      Text(vm.steps[vm.currentStepIndex])
+        .font(GammyTheme.Typography.flowStepTitle)
+        .foregroundStyle(GammyTheme.onSurface)
+        .id(vm.currentStepIndex)
+
+      Text(stepSubtitle(for: vm.currentStepIndex))
+        .font(GammyTheme.Typography.flowSupporting)
+        .foregroundStyle(GammyTheme.onSurfaceSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+
+      stepBody
+        .id(vm.currentStepIndex)
+
+      errorView
     }
-    .accessibilityElement(children: .combine)
   }
 
-  private func entryDayPickerBinding(today: String, yesterday: String) -> Binding<String> {
-    Binding(
-      get: { vm.draft.entryDate == yesterday ? yesterday : today },
-      set: { vm.draft.entryDate = $0 }
-    )
+  private func stepSubtitle(for index: Int) -> String {
+    switch index {
+    case 0:
+      return String(localized: "Add at least one photo for this entry.")
+    case 1:
+      return String(localized: "Add an outfit snap if you’d like, or tap Skip below to continue.")
+    case 2:
+      return String(localized: "Add a food photo if you’d like, or tap Skip below to continue.")
+    case 3:
+      return String(localized: "Drag the slider to capture how the day felt overall.")
+    case 4:
+      return String(localized: "Optional — a sentence about the highlight of your day.")
+    default:
+      return String(localized: "Optional — a sentence about the toughest moment.")
+    }
   }
 
+  /// `yyyy-MM-dd` → görünen başlık için iki haneli gün + ay adı (yerel ayar).
+  private func formattedDayMonth(for yyyyMmDd: String) -> String {
+    let tz = entryTimeZone()
+    let parser = DateFormatter()
+    parser.calendar = Calendar(identifier: .gregorian)
+    parser.locale = Locale(identifier: "en_US_POSIX")
+    parser.timeZone = tz
+    parser.dateFormat = "yyyy-MM-dd"
+    guard let date = parser.date(from: yyyyMmDd) else { return yyyyMmDd }
+
+    let out = DateFormatter()
+    out.calendar = Calendar(identifier: .gregorian)
+    out.locale = .current
+    out.timeZone = tz
+    out.setLocalizedDateFormatFromTemplate("ddMMMM")
+    return out.string(from: date)
+  }
+
+  /// Takvimden gelen tarih varsa onu kullan; yoksa izleyici zaman diliminde bugün.
   private func applyInitialEntryDateIfNeeded() {
     let tz = entryTimeZone()
     let today = Self.makeEntryDateString(dayOffset: 0, timeZone: tz)
-    let yesterday = Self.makeEntryDateString(dayOffset: -1, timeZone: tz)
     guard let raw = initialEntryDate?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
       vm.draft.entryDate = today
       return
     }
-    if raw == yesterday || raw == today {
-      vm.draft.entryDate = raw
-    } else {
-      vm.draft.entryDate = today
-    }
+    vm.draft.entryDate = Self.normalizedYyyyMmDd(raw) ?? today
+  }
+
+  /// Geçerli `yyyy-MM-dd` döndürür; aksi halde `nil`.
+  private static func normalizedYyyyMmDd(_ raw: String) -> String? {
+    let parts = raw.split(separator: "-")
+    guard parts.count == 3,
+      let y = Int(parts[0]), let mo = Int(parts[1]), let d = Int(parts[2]),
+      parts[0].count == 4
+    else { return nil }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone.gmt
+    guard cal.date(from: DateComponents(year: y, month: mo, day: d)) != nil else { return nil }
+    return String(format: "%04d-%02d-%02d", y, mo, d)
   }
 
   private var errorView: some View {
     Group {
       if let error = vm.errorMessage, !error.isEmpty {
         Text(error)
-          .font(.footnote)
+          .font(GammyTheme.Typography.footnote)
           .foregroundStyle(GammyTheme.error)
       }
     }
   }
 
-  private var stepBody: AnyView {
+  @ViewBuilder
+  private var stepBody: some View {
     switch vm.currentStepIndex {
     case 0:
-      return AnyView(photoStep(kind: .daily, selection: $selectedDailyItems, images: vm.draft.dailyPhotos))
+      photoStep(kind: .daily, selection: $selectedDailyItems, images: vm.draft.dailyPhotos)
     case 1:
-      return AnyView(photoStep(kind: .outfit, selection: $selectedOutfitItems, images: vm.draft.outfitPhotos))
+      photoStep(kind: .outfit, selection: $selectedOutfitItems, images: vm.draft.outfitPhotos)
     case 2:
-      return AnyView(photoStep(kind: .food, selection: $selectedFoodItems, images: vm.draft.foodPhotos))
+      photoStep(kind: .food, selection: $selectedFoodItems, images: vm.draft.foodPhotos)
+    case 3:
+      moodStep
+    case 4:
+      highlightStep
     default:
-      return AnyView(notesStep)
+      lowlightStep
     }
   }
 
@@ -252,49 +314,36 @@ struct DiaryCreationFlowView: View {
     selection: Binding<[PhotosPickerItem]>,
     images: [DiarySelectedImage]
   ) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text(kind.title)
-        .font(.headline)
-      PhotosPicker(selection: selection, maxSelectionCount: 5, matching: .images) {
-        Label(String(localized: "Choose photos"), systemImage: "photo.on.rectangle.angled")
-      }
-      .buttonStyle(GammySecondaryButtonStyle())
+    DiaryPhotoSourceSection(
+      pickerSelection: selection,
+      images: images,
+      onCameraImage: { appendCameraImage($0, kind: kind) },
+      onRemove: { removePhoto(id: $0, kind: kind) }
+    )
+  }
 
-      if images.isEmpty {
-        Text(String(localized: "No photo selected yet."))
-          .font(.footnote)
-          .foregroundStyle(GammyTheme.onSurfaceVariant)
-      } else {
-        ScrollView(.horizontal) {
-          HStack(spacing: 8) {
-            ForEach(images) { item in
-              ZStack(alignment: .topTrailing) {
-                Image(uiImage: item.image)
-                  .resizable()
-                  .scaledToFill()
-                  .frame(width: 88, height: 88)
-                  .clipShape(RoundedRectangle(cornerRadius: 10))
-
-                Button {
-                  removePhoto(id: item.id, kind: kind)
-                } label: {
-                  Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.white, .black.opacity(0.6))
-                }
-                .offset(x: 6, y: -6)
-              }
-            }
-          }
-          .padding(.vertical, 4)
-        }
-      }
+  private func appendCameraImage(_ image: UIImage, kind: DiaryPhotoKind) {
+    vm.errorMessage = nil
+    guard let data = image.jpegData(compressionQuality: 0.92) else {
+      vm.errorMessage = String(localized: "Could not use this photo.")
+      return
+    }
+    let item = DiarySelectedImage(
+      image: image,
+      rawData: data,
+      fileName: "photo-\(UUID().uuidString).jpg",
+      contentType: "image/jpeg",
+      isFromCamera: true
+    )
+    switch kind {
+    case .daily: vm.draft.dailyPhotos.append(item)
+    case .outfit: vm.draft.outfitPhotos.append(item)
+    case .food: vm.draft.foodPhotos.append(item)
     }
   }
 
-  private var notesStep: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text(String(localized: "Mood score"))
-        .font(.headline)
+  private var moodStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
       Slider(
         value: $moodSliderValue,
         in: 1 ... 10,
@@ -305,24 +354,56 @@ struct DiaryCreationFlowView: View {
           }
         }
       )
-      Text("\(Int(moodSliderValue.rounded()))/10")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+      .accessibilityLabel(String(localized: "Mood score"))
 
+      Text("\(Int(moodSliderValue.rounded()))/10")
+        .font(GammyTheme.Typography.footnote)
+        .foregroundStyle(GammyTheme.onSurfaceSecondary)
+    }
+  }
+
+  private var highlightStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
       Text(String(localized: "Highlight"))
-        .font(.headline)
+        .font(GammyTheme.Typography.flowCardTitle)
+
       TextField(String(localized: "Best moment of the day"), text: $vm.draft.journalHighlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
         .focused($focusedField, equals: .highlight)
+        .submitLabel(.next)
+    }
+  }
 
+  private var lowlightStep: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
       Text(String(localized: "Lowlight"))
-        .font(.headline)
+        .font(GammyTheme.Typography.flowCardTitle)
+
       TextField(String(localized: "Hardest moment of the day"), text: $vm.draft.journalLowlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
         .focused($focusedField, equals: .lowlight)
+        .submitLabel(.done)
+        .onSubmit { Task { await handleNext() } }
     }
+  }
+
+  private func skipOptionalStep() {
+    vm.errorMessage = nil
+    withAnimation(flowAnimation) {
+      vm.currentStepIndex += 1
+    }
+    GammyFeedback.stepChanged()
+  }
+
+  private func runPrimaryAction() {
+    guard !primaryDisabled else { return }
+    if isOptionalPhotoStep && !optionalStepHasPhotos {
+      skipOptionalStep()
+      return
+    }
+    Task { await handleNext() }
   }
 
   private func handleNext() async {
@@ -332,19 +413,14 @@ struct DiaryCreationFlowView: View {
       await submit()
       return
     }
-    withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { vm.currentStepIndex += 1 }
+    withAnimation(flowAnimation) { vm.currentStepIndex += 1 }
     GammyFeedback.stepChanged()
-  }
-
-  private func runNextStep() {
-    Task {
-      await handleNext()
-    }
   }
 
   private func runBackStep() {
     if vm.currentStepIndex > 0 {
-      withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+      vm.errorMessage = nil
+      withAnimation(flowAnimation) {
         vm.currentStepIndex -= 1
       }
       GammyFeedback.stepChanged()
@@ -372,41 +448,51 @@ struct DiaryCreationFlowView: View {
             image: image,
             rawData: data,
             fileName: "photo-\(UUID().uuidString).jpg",
-            contentType: "image/jpeg"
+            contentType: "image/jpeg",
+            isFromCamera: false
           )
         )
       }
     }
 
     switch kind {
-    case .daily: vm.draft.dailyPhotos = output
-    case .outfit: vm.draft.outfitPhotos = output
-    case .food: vm.draft.foodPhotos = output
+    case .daily:
+      let kept = vm.draft.dailyPhotos.filter(\.isFromCamera)
+      vm.draft.dailyPhotos = output + kept
+    case .outfit:
+      let kept = vm.draft.outfitPhotos.filter(\.isFromCamera)
+      vm.draft.outfitPhotos = output + kept
+    case .food:
+      let kept = vm.draft.foodPhotos.filter(\.isFromCamera)
+      vm.draft.foodPhotos = output + kept
     }
   }
 
   private func removePhoto(id: UUID, kind: DiaryPhotoKind) {
     switch kind {
     case .daily:
-      if let index = vm.draft.dailyPhotos.firstIndex(where: { $0.id == id }) {
-        vm.draft.dailyPhotos.remove(at: index)
-        if selectedDailyItems.indices.contains(index) {
-          selectedDailyItems.remove(at: index)
-        }
+      guard let index = vm.draft.dailyPhotos.firstIndex(where: { $0.id == id }) else { return }
+      let wasCamera = vm.draft.dailyPhotos[index].isFromCamera
+      let librarySlot = vm.draft.dailyPhotos.prefix(index).filter { !$0.isFromCamera }.count
+      vm.draft.dailyPhotos.remove(at: index)
+      if !wasCamera, selectedDailyItems.indices.contains(librarySlot) {
+        selectedDailyItems.remove(at: librarySlot)
       }
     case .outfit:
-      if let index = vm.draft.outfitPhotos.firstIndex(where: { $0.id == id }) {
-        vm.draft.outfitPhotos.remove(at: index)
-        if selectedOutfitItems.indices.contains(index) {
-          selectedOutfitItems.remove(at: index)
-        }
+      guard let index = vm.draft.outfitPhotos.firstIndex(where: { $0.id == id }) else { return }
+      let wasCamera = vm.draft.outfitPhotos[index].isFromCamera
+      let librarySlot = vm.draft.outfitPhotos.prefix(index).filter { !$0.isFromCamera }.count
+      vm.draft.outfitPhotos.remove(at: index)
+      if !wasCamera, selectedOutfitItems.indices.contains(librarySlot) {
+        selectedOutfitItems.remove(at: librarySlot)
       }
     case .food:
-      if let index = vm.draft.foodPhotos.firstIndex(where: { $0.id == id }) {
-        vm.draft.foodPhotos.remove(at: index)
-        if selectedFoodItems.indices.contains(index) {
-          selectedFoodItems.remove(at: index)
-        }
+      guard let index = vm.draft.foodPhotos.firstIndex(where: { $0.id == id }) else { return }
+      let wasCamera = vm.draft.foodPhotos[index].isFromCamera
+      let librarySlot = vm.draft.foodPhotos.prefix(index).filter { !$0.isFromCamera }.count
+      vm.draft.foodPhotos.remove(at: index)
+      if !wasCamera, selectedFoodItems.indices.contains(librarySlot) {
+        selectedFoodItems.remove(at: librarySlot)
       }
     }
   }
@@ -517,6 +603,134 @@ struct DiaryCreationFlowView: View {
   }
 }
 
+// MARK: - Photo source (library vs camera)
+
+private struct DiaryPhotoSourceSection: View {
+  @Binding var pickerSelection: [PhotosPickerItem]
+  let images: [DiarySelectedImage]
+  let onCameraImage: (UIImage) -> Void
+  let onRemove: (UUID) -> Void
+
+  @State private var showSourceDialog = false
+  @State private var showLibraryPicker = false
+  @State private var showCameraCapture = false
+  @State private var cameraCapturedUIImage: UIImage?
+  @State private var showCameraAccessDenied = false
+  @State private var showCameraUnavailable = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
+      Button {
+        showSourceDialog = true
+      } label: {
+        Label(String(localized: "Choose photo"), systemImage: "photo.on.rectangle.angled")
+      }
+      .buttonStyle(GammySecondaryButtonStyle())
+
+      if images.isEmpty {
+        Text(String(localized: "No photo selected yet."))
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.onSurfaceSecondary)
+      } else {
+        ScrollView(.horizontal) {
+          HStack(spacing: GammyTheme.Spacing.sm) {
+            ForEach(images) { item in
+              Button {
+                onRemove(item.id)
+              } label: {
+                Image(uiImage: item.image)
+                  .resizable()
+                  .scaledToFill()
+                  .frame(width: 88, height: 88)
+                  .clipShape(RoundedRectangle(cornerRadius: 10))
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(String(localized: "Remove photo"))
+              .accessibilityHint(String(localized: "Tap the photo to remove it from this diary entry."))
+            }
+          }
+          .padding(.vertical, GammyTheme.Spacing.xs)
+        }
+      }
+    }
+    .photosPicker(
+      isPresented: $showLibraryPicker,
+      selection: $pickerSelection,
+      maxSelectionCount: 5,
+      matching: .images
+    )
+    .confirmationDialog(
+      String(localized: "Add a photo"),
+      isPresented: $showSourceDialog,
+      titleVisibility: .visible
+    ) {
+      Button(String(localized: "Photo Library")) {
+        showLibraryPicker = true
+      }
+      Button(String(localized: "Take Photo")) {
+        Task { await requestCameraAccessAndCapture() }
+      }
+      Button(String(localized: "Cancel"), role: .cancel) {}
+    } message: {
+      Text(String(localized: "Choose whether to pick from your library or use the camera."))
+    }
+    .fullScreenCover(isPresented: $showCameraCapture) {
+      ZStack {
+        Color.black
+          .ignoresSafeArea()
+        GammyCameraImagePicker(capturedImage: $cameraCapturedUIImage, isPresented: $showCameraCapture)
+          .ignoresSafeArea()
+      }
+    }
+    .onChange(of: cameraCapturedUIImage) { _, new in
+      guard let new else { return }
+      onCameraImage(new)
+      cameraCapturedUIImage = nil
+    }
+    .alert(String(localized: "Camera access"), isPresented: $showCameraAccessDenied) {
+      Button(String(localized: "Open Settings")) {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+          UIApplication.shared.open(url)
+        }
+      }
+      Button(String(localized: "Cancel"), role: .cancel) {}
+    } message: {
+      Text(String(localized: "Allow camera access in Settings to take photos for your diary."))
+    }
+    .alert(String(localized: "Camera unavailable"), isPresented: $showCameraUnavailable) {
+      Button(String(localized: "OK"), role: .cancel) {}
+    } message: {
+      Text(String(localized: "Camera isn’t available on this device."))
+    }
+  }
+
+  @MainActor
+  private func requestCameraAccessAndCapture() async {
+    guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+      showCameraUnavailable = true
+      return
+    }
+
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      showCameraCapture = true
+    case .notDetermined:
+      let granted = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+        AVCaptureDevice.requestAccess(for: .video) { c.resume(returning: $0) }
+      }
+      if granted {
+        showCameraCapture = true
+      } else {
+        showCameraAccessDenied = true
+      }
+    case .denied, .restricted:
+      showCameraAccessDenied = true
+    @unknown default:
+      showCameraAccessDenied = true
+    }
+  }
+}
+
 private extension String {
   var nilIfBlank: String? {
     let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
@@ -564,4 +778,3 @@ private extension UIImage {
     return rendered.jpegData(compressionQuality: compressionQuality)
   }
 }
-
