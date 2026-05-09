@@ -25,7 +25,9 @@ enum AppConfig {
   ///   (or the exact URL below). Must match `redirectToURL` in `SupabaseClient+App.swift`.
   static let oauthRedirectURL = URL(string: "gammydiary://auth-callback")!
 
-  /// Next.js API base (no trailing slash). Üretim: Vercel deploy URL’si.
+  /// Next.js API base (no trailing slash). Must be the **same origin** as your deployed App Router (`/api/*`).
+  /// If this points at the wrong host or an old preview deployment, requests return **HTML 404** instead of JSON.
+  /// Production: your Vercel (or custom) URL, e.g. `https://<project>.vercel.app`.
   static let apiBaseURL = URL(string: "https://your-app.example.com")!
 
   /// HTTPS kök (Universal Link davet). `Info.plist` → `InviteWebBaseURL`; `GammyDiary.entitlements` içindeki `applinks:` host ile aynı domain olmalı.

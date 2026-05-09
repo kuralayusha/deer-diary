@@ -2,10 +2,10 @@ import AVFoundation
 import Combine
 import Foundation
 import PhotosUI
-import SafariServices
 import Supabase
 import SwiftUI
 import UIKit
+import WebKit
 
 private enum DiaryPhotoKind: String, CaseIterable {
   case daily
@@ -116,7 +116,6 @@ struct DiaryCreationFlowView: View {
   @State private var spotifyResults: [APIClient.SpotifyTrackSearchResult] = []
   @State private var spotifySearchLoading = false
   @State private var spotifySearchTask: Task<Void, Never>?
-  @State private var safariSheetItem: SpotifyPreviewSafariItem?
   @FocusState private var focusedField: FocusField?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -565,23 +564,27 @@ struct DiaryCreationFlowView: View {
             .font(GammyTheme.Typography.body)
             .foregroundStyle(GammyTheme.onSurfaceSecondary)
 
-          HStack(spacing: GammyTheme.Spacing.sm) {
-            if let p = vm.draft.spotifyPreviewUrlString,
-              let u = URL(string: p)
-            {
-              Button(String(localized: "Preview clip")) {
-                safariSheetItem = SpotifyPreviewSafariItem(url: u)
-              }
-              .buttonStyle(GammySecondaryButtonStyle())
-            }
-
-            Button(String(localized: "Clear selection")) {
-              vm.draft.spotifyTrackUri = nil
-              vm.draft.spotifyTrackSummary = nil
-              vm.draft.spotifyPreviewUrlString = nil
-            }
-            .buttonStyle(GammySecondaryButtonStyle())
+          if let p = vm.draft.spotifyPreviewUrlString, let previewURL = URL(string: p) {
+            SpotifyInlinePreviewWebView(url: previewURL)
+              .frame(height: 120)
+              .frame(maxWidth: .infinity)
+              .clipShape(RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
+                  .stroke(GammyTheme.outlineVariant.opacity(0.55), lineWidth: 1)
+              )
+          } else {
+            Text(String(localized: "No preview clip is available for this track."))
+              .font(GammyTheme.Typography.footnote)
+              .foregroundStyle(GammyTheme.onSurfaceSecondary)
           }
+
+          Button(String(localized: "Clear selection")) {
+            vm.draft.spotifyTrackUri = nil
+            vm.draft.spotifyTrackSummary = nil
+            vm.draft.spotifyPreviewUrlString = nil
+          }
+          .buttonStyle(GammySecondaryButtonStyle())
         }
       }
 
@@ -609,7 +612,7 @@ struct DiaryCreationFlowView: View {
               let r = try await APIClient.searchSpotifyTracks(session: session, query: newValue)
               await MainActor.run {
                 spotifySearchLoading = false
-                spotifyResults = r
+                spotifyResults = Array(r.prefix(5))
               }
             } catch {
               await MainActor.run {
@@ -656,9 +659,6 @@ struct DiaryCreationFlowView: View {
           }
         }
       }
-    }
-    .sheet(item: $safariSheetItem) { item in
-      SafariWebView(url: item.url)
     }
   }
 
@@ -1065,19 +1065,47 @@ private struct DiaryPhotoSourceSection: View {
   }
 }
 
-private struct SpotifyPreviewSafariItem: Identifiable {
-  let url: URL
-  var id: String { url.absoluteString }
-}
-
-private struct SafariWebView: UIViewControllerRepresentable {
+/// Inline preview for Spotify `preview_url` (MP3) using `WKWebView` + HTML5 audio — avoids opening Safari during search.
+private struct SpotifyInlinePreviewWebView: UIViewRepresentable {
   let url: URL
 
-  func makeUIViewController(context: Context) -> SFSafariViewController {
-    SFSafariViewController(url: url)
+  func makeUIView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    config.allowsInlineMediaPlayback = true
+    config.mediaTypesRequiringUserActionForPlayback = []
+    let webView = WKWebView(frame: .zero, configuration: config)
+    webView.isOpaque = false
+    webView.backgroundColor = .clear
+    webView.scrollView.isScrollEnabled = false
+    webView.scrollView.backgroundColor = .clear
+    return webView
   }
 
-  func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+  func updateUIView(_ webView: WKWebView, context: Context) {
+    webView.loadHTMLString(Self.htmlAudioDocument(src: url.absoluteString), baseURL: nil)
+  }
+
+  private static func htmlAudioDocument(src raw: String) -> String {
+    let escaped = raw
+      .replacingOccurrences(of: "&", with: "&amp;")
+      .replacingOccurrences(of: "\"", with: "&quot;")
+      .replacingOccurrences(of: "<", with: "&lt;")
+      .replacingOccurrences(of: ">", with: "&gt;")
+    return """
+    <!DOCTYPE html>
+    <html lang="en"><head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <style>
+      html,body{margin:0;padding:0;background:rgba(244,247,255,0.92);}
+      body{display:flex;align-items:center;justify-content:center;min-height:112px;padding:\(Int(GammyTheme.Spacing.sm));box-sizing:border-box;}
+      audio{width:100%;max-width:100%;accent-color:#5c7cfa;}
+    </style>
+    </head><body>
+    <audio controls preload="metadata" src="\(escaped)"></audio>
+    </body></html>
+    """
+  }
 }
 
 private extension String {
