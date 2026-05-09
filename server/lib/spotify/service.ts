@@ -53,6 +53,20 @@ type AdminTokenPatch = Partial<
   >
 >;
 
+function formatPlaylistDisplaySuffix(n: number): string {
+  if (!Number.isFinite(n) || n < 1) return "001";
+  if (n < 1000) return String(Math.floor(n)).padStart(3, "0");
+  return String(Math.floor(n));
+}
+
+async function nextPairPlaylistDisplayNumber(admin: SupabaseClient): Promise<number> {
+  const { data, error } = await admin.rpc("next_pair_playlist_display_number");
+  if (error) throw new Error(error.message);
+  const n = typeof data === "number" ? data : Number(data);
+  if (!Number.isFinite(n)) throw new Error("Invalid playlist display sequence");
+  return n;
+}
+
 async function updateAdminRow(admin: SupabaseClient, patch: AdminTokenPatch) {
   const { error } = await admin
     .from("spotify_admin")
@@ -226,7 +240,8 @@ export async function createPlaylist(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
-        public: false,
+        /** Listed on the OAuth (admin) Spotify profile; pair members use app auth, not their own Spotify. */
+        public: true,
         description: "Gammy Diary pair playlist (auto-managed).",
       }),
     },
@@ -267,14 +282,15 @@ export async function getOrCreatePlaylistForPair(
   if (existing?.spotify_playlist_id) return existing.spotify_playlist_id;
 
   const token = await getValidAccessToken(admin);
-  let row = await readAdminRow(admin);
+  const row = await readAdminRow(admin);
   let spotifyUserId = row?.spotify_user_id?.trim();
   if (!spotifyUserId) {
     spotifyUserId = await fetchSpotifyCurrentUserId(token);
     await updateAdminRow(admin, { spotify_user_id: spotifyUserId });
   }
 
-  const name = `Gammy Diary · pair ${pairId}`;
+  const displayN = await nextPairPlaylistDisplayNumber(admin);
+  const name = `Gammy Diary · ${formatPlaylistDisplaySuffix(displayN)}`;
   const { id: playlistId } = await createPlaylist(spotifyUserId, name, token);
   const now = new Date().toISOString();
 
