@@ -153,12 +153,10 @@ struct GammySecondaryButtonStyle: ButtonStyle {
   }
 }
 
-/// `GammySteppedFlowChrome` ana CTA: Continue (gradient) ve Skip (gri) — ternary ile iki `ButtonStyle` karıştırılamadığı için tek tür.
-/// İç içe `ButtonStyle().makeBody` çağrılarında `\.isEnabled` iletilmediği için üst stilden açıkça aktarılır (`.disabled` görünümü).
+/// `GammySteppedFlowChrome` ana CTA: Continue (gradient) ve Skip (gri) — tek `ButtonStyle` türü.
+/// Alt düğüm stilleri `\.isEnabled` ile gri devre dışı görünümü alır; `GammySteppedFlowChrome` içinde `.disabled` şunu **`.buttonStyle` öncesinde** uygular.
 struct GammyFlowPrimaryOrMutedButtonStyle: ButtonStyle {
   var isMuted: Bool
-
-  @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
     Group {
@@ -168,7 +166,6 @@ struct GammyFlowPrimaryOrMutedButtonStyle: ButtonStyle {
         GammyPrimaryButtonStyle().makeBody(configuration: configuration)
       }
     }
-    .environment(\.isEnabled, isEnabled)
   }
 }
 

@@ -378,6 +378,33 @@ enum APIClient {
       let name: String
     }
 
+    struct AlbumImage: Decodable {
+      let url: String
+      let height: Int?
+      let width: Int?
+    }
+
+    struct Album: Decodable {
+      let name: String
+      let images: [AlbumImage]
+
+      init(name: String, images: [AlbumImage]) {
+        self.name = name
+        self.images = images
+      }
+
+      init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        images = try c.decodeIfPresent([AlbumImage].self, forKey: .images) ?? []
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case name
+        case images
+      }
+    }
+
     struct ExternalUrls: Decodable {
       let spotify: String?
     }
@@ -388,11 +415,52 @@ enum APIClient {
     let uri: String
     let previewUrl: String?
     let externalUrls: ExternalUrls?
+    let durationMs: Int
+    let album: Album
 
     enum CodingKeys: String, CodingKey {
-      case id, name, artists, uri
+      case id, name, artists, uri, album
       case previewUrl = "preview_url"
       case externalUrls = "external_urls"
+      case durationMs = "duration_ms"
+    }
+
+    init(from decoder: Decoder) throws {
+      let c = try decoder.container(keyedBy: CodingKeys.self)
+      id = try c.decode(String.self, forKey: .id)
+      name = try c.decode(String.self, forKey: .name)
+      artists = try c.decode([Artist].self, forKey: .artists)
+      uri = try c.decode(String.self, forKey: .uri)
+      previewUrl = try c.decodeIfPresent(String.self, forKey: .previewUrl)
+      externalUrls = try c.decodeIfPresent(ExternalUrls.self, forKey: .externalUrls)
+      durationMs = try c.decodeIfPresent(Int.self, forKey: .durationMs) ?? 0
+      album = try c.decodeIfPresent(Album.self, forKey: .album)
+        ?? Album(name: "", images: [])
+    }
+
+    var artistsDisplayLine: String {
+      artists.map(\.name).filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    var preferredArtworkURL: URL? {
+      let imgs = album.images
+      guard !imgs.isEmpty else { return nil }
+      let sorted = imgs.sorted { ($0.width ?? 0) > ($1.width ?? 0) }
+      if let mid = sorted.first(where: {
+        let w = $0.width ?? 0
+        return w <= 320 && w >= 160
+      }) {
+        return URL(string: mid.url)
+      }
+      return URL(string: sorted[0].url)
+    }
+
+    static func formatDuration(ms: Int) -> String {
+      guard ms > 0 else { return "—" }
+      let s = ms / 1000
+      let m = s / 60
+      let r = s % 60
+      return String(format: "%d:%02d", m, r)
     }
   }
 

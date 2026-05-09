@@ -136,14 +136,18 @@ struct PairDiaryHomeView: View {
     let canOpen = seg.canOpen ?? false
     let sideA = seg.sideASubmitted ?? false
     let sideB = seg.sideBSubmitted ?? false
+    /// API `side_a` / `side_b` çiftin User A ve B’sidir; kart metinleri izleyiciye göre olmalı.
+    let viewerIsA = effectiveTimeline.map { $0.viewerUserId == $0.userAId } ?? true
+    let viewerWrote = viewerIsA ? sideA : sideB
+    let partnerWrote = viewerIsA ? sideB : sideA
     let viewerTimeZone = resolvedViewerTimeZone()
     let visual = dayCardVisual(
       seg: seg,
       rawDate: rawDate,
       viewerTimeZone: viewerTimeZone,
       canOpen: canOpen,
-      sideA: sideA,
-      sideB: sideB
+      viewerWrote: viewerWrote,
+      partnerWrote: partnerWrote
     )
 
     return VStack(alignment: .leading, spacing: 12) {
@@ -343,12 +347,12 @@ struct PairDiaryHomeView: View {
     rawDate: String,
     viewerTimeZone: TimeZone,
     canOpen: Bool,
-    sideA: Bool,
-    sideB: Bool
+    viewerWrote: Bool,
+    partnerWrote: Bool
   ) -> DayCardVisual {
     let isToday = Self.isToday(rawDate, in: viewerTimeZone)
     let isYesterday = Self.isYesterday(rawDate, in: viewerTimeZone)
-    if sideA && sideB {
+    if viewerWrote && partnerWrote {
       return DayCardVisual(
         title: isToday ? String(localized: "Today") : (isYesterday ? String(localized: "Yesterday") : String(localized: "Completed")),
         subtitle: isYesterday
@@ -371,7 +375,7 @@ struct PairDiaryHomeView: View {
     }
 
     if isToday {
-      if !sideA && !sideB {
+      if !viewerWrote && !partnerWrote {
         return DayCardVisual(
           title: String(localized: "Today"),
           subtitle: String(localized: "No one has written yet. Take the first step ✨"),
@@ -391,7 +395,7 @@ struct PairDiaryHomeView: View {
         )
       }
 
-      if sideA && !sideB {
+      if viewerWrote && !partnerWrote {
         return DayCardVisual(
           title: String(localized: "Today"),
           subtitle: String(localized: "You wrote. Now waiting for your partner 💭"),
@@ -439,7 +443,7 @@ struct PairDiaryHomeView: View {
       let urgentWarningColor = Color(red: 0.88, green: 0.3, blue: 0.17)
       let urgentWarningBackground = Color(red: 1.0, green: 0.89, blue: 0.82)
 
-      if !sideA && !sideB {
+      if !viewerWrote && !partnerWrote {
         return DayCardVisual(
           title: String(localized: "Yesterday"),
           subtitle: String(localized: "No one wrote yet. Today is your last chance ⏳"),
@@ -459,7 +463,7 @@ struct PairDiaryHomeView: View {
         )
       }
 
-      if sideA && !sideB {
+      if viewerWrote && !partnerWrote {
         return DayCardVisual(
           title: String(localized: "Yesterday"),
           subtitle: String(localized: "You wrote. Final day for your partner to complete ⏳"),
@@ -498,7 +502,7 @@ struct PairDiaryHomeView: View {
       )
     }
 
-    if !sideA && !sideB {
+    if !viewerWrote && !partnerWrote {
       return DayCardVisual(
         title: String(localized: "Locked"),
         subtitle: String(localized: "This day stayed empty. Some days are just for living."),
@@ -518,7 +522,7 @@ struct PairDiaryHomeView: View {
       )
     }
 
-    if sideA && !sideB {
+    if viewerWrote && !partnerWrote {
       return DayCardVisual(
         title: String(localized: "Incomplete"),
         subtitle: String(localized: "You wrote but your partner did not. This day stayed incomplete."),

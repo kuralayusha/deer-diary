@@ -3,6 +3,10 @@ import Foundation
 import Supabase
 import SwiftUI
 
+private struct ProfileDisplayNamePatchBody: Encodable {
+  let displayName: String
+}
+
 enum MeLoadStrategy {
   /// İlk boyama: varsa bellekten göster, sonra ağdan doğrula; ağ hatasında önbellekli UI korunur.
   case staleWhileRevalidate
@@ -165,5 +169,21 @@ final class RootFlowViewModel: ObservableObject {
 
   func clearInvitePrompt() {
     invitePrompt = nil
+  }
+
+  /// Sunucuya `display_name` PATCH; başarıda yerel `profileDisplayName` güncellenir.
+  func updateProfileDisplayName(session: Session, displayName: String) async {
+    let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+    let finalName = trimmed.isEmpty ? "Member" : trimmed
+    guard finalName != profileDisplayName else { return }
+    do {
+      try await APIClient.patchSettings(
+        session: session,
+        body: ProfileDisplayNamePatchBody(displayName: finalName)
+      )
+      profileDisplayName = finalName
+    } catch {
+      // Sessiz: hesap ekranında ek yüzey yok; bir sonraki `loadMe` sunucu ile hizalar.
+    }
   }
 }

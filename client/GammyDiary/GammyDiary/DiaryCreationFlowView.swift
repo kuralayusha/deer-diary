@@ -5,7 +5,6 @@ import PhotosUI
 import Supabase
 import SwiftUI
 import UIKit
-import WebKit
 
 private enum DiaryPhotoKind: String, CaseIterable {
   case daily
@@ -52,7 +51,12 @@ private struct DiaryEntryDraft {
   /// `spotify:track:…` URI — `diary_entries.spotify_track_url`.
   var spotifyTrackUri: String?
   var spotifyTrackSummary: String?
-  var spotifyPreviewUrlString: String?
+  /// UI-only metadata for the chosen track (not sent to API beyond URI).
+  var spotifyTrackTitle: String?
+  var spotifyArtistLine: String?
+  var spotifyAlbumName: String?
+  var spotifyArtworkUrlString: String?
+  var spotifyDurationMs: Int?
 }
 
 @MainActor
@@ -488,9 +492,6 @@ struct DiaryCreationFlowView: View {
 
   private var highlightStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-      Text(String(localized: "Highlight"))
-        .font(GammyTheme.Typography.flowCardTitle)
-
       TextField(String(localized: "Best moment of the day"), text: $vm.draft.journalHighlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
@@ -501,9 +502,6 @@ struct DiaryCreationFlowView: View {
 
   private var lowlightStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-      Text(String(localized: "Lowlight"))
-        .font(GammyTheme.Typography.flowCardTitle)
-
       TextField(String(localized: "Hardest moment of the day"), text: $vm.draft.journalLowlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
@@ -522,9 +520,6 @@ struct DiaryCreationFlowView: View {
 
   private var journalDailyStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-      Text(String(localized: "Today’s note"))
-        .font(GammyTheme.Typography.flowCardTitle)
-
       TextField(
         String(localized: "Write anything about your day…"),
         text: journalDailyBinding,
@@ -555,111 +550,164 @@ struct DiaryCreationFlowView: View {
 
   private var dailySongStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Soundtrack"))
-        .font(GammyTheme.Typography.flowCardTitle)
-
       if let summary = vm.draft.spotifyTrackSummary, vm.draft.spotifyTrackUri != nil {
-        VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-          Text(summary)
-            .font(GammyTheme.Typography.body)
-            .foregroundStyle(GammyTheme.onSurfaceSecondary)
-
-          if let p = vm.draft.spotifyPreviewUrlString, let previewURL = URL(string: p) {
-            SpotifyInlinePreviewWebView(url: previewURL)
-              .frame(height: 120)
-              .frame(maxWidth: .infinity)
-              .clipShape(RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
-                  .stroke(GammyTheme.outlineVariant.opacity(0.55), lineWidth: 1)
-              )
-          } else {
-            Text(String(localized: "No preview clip is available for this track."))
-              .font(GammyTheme.Typography.footnote)
-              .foregroundStyle(GammyTheme.onSurfaceSecondary)
-          }
-
-          Button(String(localized: "Clear selection")) {
-            vm.draft.spotifyTrackUri = nil
-            vm.draft.spotifyTrackSummary = nil
-            vm.draft.spotifyPreviewUrlString = nil
-          }
-          .buttonStyle(GammySecondaryButtonStyle())
-        }
-      }
-
-      TextField(String(localized: "Search artist or song…"), text: $spotifySearchQuery)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .gammyInputField()
-        .onChange(of: spotifySearchQuery) { _, newValue in
-          spotifySearchTask?.cancel()
-          let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-          if trimmed.count < 3 {
-            spotifyResults = []
-            spotifySearchLoading = false
-            return
-          }
-
-          spotifySearchTask = Task {
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            guard !Task.isCancelled else { return }
-            await MainActor.run {
-              spotifySearchLoading = true
-              vm.errorMessage = nil
+        HStack(alignment: .center, spacing: GammyTheme.Spacing.sm) {
+          spotifySelectedArtwork(urlString: vm.draft.spotifyArtworkUrlString)
+          VStack(alignment: .leading, spacing: GammyTheme.Spacing.xxs) {
+            Text(vm.draft.spotifyTrackTitle ?? summary)
+              .font(GammyTheme.Typography.bodyStrong)
+              .foregroundStyle(GammyTheme.onSurface)
+              .lineLimit(3)
+            if let artists = vm.draft.spotifyArtistLine, !artists.isEmpty {
+              Text(artists)
+                .font(GammyTheme.Typography.footnote)
+                .foregroundStyle(GammyTheme.primary.opacity(0.92))
+                .lineLimit(2)
             }
-            do {
-              let r = try await APIClient.searchSpotifyTracks(session: session, query: newValue)
-              await MainActor.run {
-                spotifySearchLoading = false
-                spotifyResults = Array(r.prefix(5))
-              }
-            } catch {
-              await MainActor.run {
-                spotifySearchLoading = false
-                vm.errorMessage = error.localizedDescription
-              }
-            }
-          }
-        }
-
-      if spotifySearchLoading {
-        ProgressView()
-          .padding(.vertical, GammyTheme.Spacing.sm)
-      }
-
-      if !spotifyResults.isEmpty {
-        VStack(alignment: .leading, spacing: GammyTheme.Spacing.xs) {
-          ForEach(spotifyResults) { track in
-            Button {
-              let artists = track.artists.map(\.name).joined(separator: ", ")
-              vm.draft.spotifyTrackUri = track.uri
-              vm.draft.spotifyTrackSummary = artists.isEmpty ? track.name : "\(artists) — \(track.name)"
-              vm.draft.spotifyPreviewUrlString = track.previewUrl
-              spotifyResults = []
-              spotifySearchQuery = ""
-              GammyFeedback.stepChanged()
-            } label: {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(track.name)
-                  .font(GammyTheme.Typography.bodyStrong)
-                  .foregroundStyle(GammyTheme.onSurface)
-                  .multilineTextAlignment(.leading)
-                Text(track.artists.map(\.name).joined(separator: ", "))
+            HStack(spacing: GammyTheme.Spacing.xs) {
+              if let alb = vm.draft.spotifyAlbumName, !alb.isEmpty {
+                Text(alb)
                   .font(GammyTheme.Typography.footnote)
                   .foregroundStyle(GammyTheme.onSurfaceSecondary)
-                  .multilineTextAlignment(.leading)
+                  .lineLimit(1)
               }
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(GammyTheme.Spacing.sm)
-              .background(GammyTheme.elevatedSurface.opacity(0.45))
-              .clipShape(RoundedRectangle(cornerRadius: 12))
+              Spacer(minLength: 0)
+              if let ms = vm.draft.spotifyDurationMs, ms > 0 {
+                Text(APIClient.SpotifyTrackSearchResult.formatDuration(ms: ms))
+                  .font(.caption.weight(.semibold).monospacedDigit())
+                  .foregroundStyle(GammyTheme.onSurfaceVariant)
+              }
             }
-            .buttonStyle(.plain)
+          }
+          Spacer(minLength: 0)
+          Button {
+            clearSpotifySelection()
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+              .symbolRenderingMode(.palette)
+              .foregroundStyle(GammyTheme.onSurfaceVariant, GammyTheme.surfaceContainerHigh.opacity(0.95))
+              .font(.title2)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(String(localized: "Remove song"))
+        }
+      } else {
+        TextField(String(localized: "Search artist or song…"), text: $spotifySearchQuery)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .gammyInputField()
+          .onChange(of: spotifySearchQuery) { _, newValue in
+            spotifySearchTask?.cancel()
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.count < 3 {
+              spotifyResults = []
+              spotifySearchLoading = false
+              return
+            }
+
+            spotifySearchTask = Task {
+              try? await Task.sleep(nanoseconds: 450_000_000)
+              guard !Task.isCancelled else { return }
+              await MainActor.run {
+                spotifySearchLoading = true
+                vm.errorMessage = nil
+              }
+              do {
+                let r = try await APIClient.searchSpotifyTracks(session: session, query: newValue)
+                await MainActor.run {
+                  spotifySearchLoading = false
+                  spotifyResults = Array(r.prefix(5))
+                }
+              } catch {
+                await MainActor.run {
+                  spotifySearchLoading = false
+                  vm.errorMessage = error.localizedDescription
+                }
+              }
+            }
+          }
+
+        if spotifySearchLoading {
+          ProgressView()
+            .padding(.vertical, GammyTheme.Spacing.sm)
+        }
+
+        if !spotifyResults.isEmpty {
+          VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
+            ForEach(spotifyResults) { track in
+              Button {
+                let artists = track.artists.map(\.name).joined(separator: ", ")
+                vm.draft.spotifyTrackUri = track.uri
+                vm.draft.spotifyTrackSummary = artists.isEmpty ? track.name : "\(artists) — \(track.name)"
+                vm.draft.spotifyTrackTitle = track.name
+                vm.draft.spotifyArtistLine = track.artistsDisplayLine
+                vm.draft.spotifyAlbumName = track.album.name.nilIfBlank
+                vm.draft.spotifyArtworkUrlString = track.preferredArtworkURL?.absoluteString
+                vm.draft.spotifyDurationMs = track.durationMs > 0 ? track.durationMs : nil
+                spotifyResults = []
+                spotifySearchQuery = ""
+                GammyFeedback.stepChanged()
+              } label: {
+                SpotifyTrackSearchCard(track: track)
+              }
+              .buttonStyle(.plain)
+            }
           }
         }
       }
     }
+  }
+
+  private func clearSpotifySelection() {
+    vm.draft.spotifyTrackUri = nil
+    vm.draft.spotifyTrackSummary = nil
+    vm.draft.spotifyTrackTitle = nil
+    vm.draft.spotifyArtistLine = nil
+    vm.draft.spotifyAlbumName = nil
+    vm.draft.spotifyArtworkUrlString = nil
+    vm.draft.spotifyDurationMs = nil
+    GammyFeedback.stepChanged()
+  }
+
+  @ViewBuilder
+  private func spotifySelectedArtwork(urlString: String?) -> some View {
+    if let s = urlString, let u = URL(string: s) {
+      AsyncImage(url: u) { phase in
+        switch phase {
+        case .success(let img):
+          img.resizable().scaledToFill()
+        case .failure:
+          spotifyArtworkPlaceholder(side: 88)
+        case .empty:
+          ZStack { ProgressView() }
+        @unknown default:
+          spotifyArtworkPlaceholder(side: 88)
+        }
+      }
+      .frame(width: 88, height: 88)
+      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .stroke(GammyTheme.outlineVariant.opacity(0.45), lineWidth: 1)
+      )
+    } else {
+      spotifyArtworkPlaceholder(side: 88)
+    }
+  }
+
+  private func spotifyArtworkPlaceholder(side: CGFloat) -> some View {
+    ZStack {
+      LinearGradient(
+        colors: [GammyTheme.primary.opacity(0.42), GammyTheme.secondary.opacity(0.32)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+      Image(systemName: "music.note")
+        .font(.system(size: side * 0.28, weight: .medium))
+        .foregroundStyle(.white.opacity(0.95))
+    }
+    .frame(width: side, height: side)
+    .clipShape(RoundedRectangle(cornerRadius: side * 0.16, style: .continuous))
   }
 
   private var diaryOverviewStep: some View {
@@ -1065,46 +1113,97 @@ private struct DiaryPhotoSourceSection: View {
   }
 }
 
-/// Inline preview for Spotify `preview_url` (MP3) using `WKWebView` + HTML5 audio — avoids opening Safari during search.
-private struct SpotifyInlinePreviewWebView: UIViewRepresentable {
-  let url: URL
+private struct SpotifyTrackSearchCard: View {
+  let track: APIClient.SpotifyTrackSearchResult
 
-  func makeUIView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.allowsInlineMediaPlayback = true
-    config.mediaTypesRequiringUserActionForPlayback = []
-    let webView = WKWebView(frame: .zero, configuration: config)
-    webView.isOpaque = false
-    webView.backgroundColor = .clear
-    webView.scrollView.isScrollEnabled = false
-    webView.scrollView.backgroundColor = .clear
-    return webView
+  var body: some View {
+    HStack(alignment: .center, spacing: GammyTheme.Spacing.sm) {
+      artwork
+      VStack(alignment: .leading, spacing: 4) {
+        Text(track.name)
+          .font(GammyTheme.Typography.bodyStrong)
+          .foregroundStyle(GammyTheme.onSurface)
+          .multilineTextAlignment(.leading)
+          .lineLimit(2)
+        Text(track.artistsDisplayLine)
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.primary.opacity(0.92))
+          .lineLimit(2)
+        HStack(spacing: GammyTheme.Spacing.xs) {
+          if !track.album.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text(track.album.name)
+              .font(GammyTheme.Typography.footnote)
+              .foregroundStyle(GammyTheme.onSurfaceSecondary)
+              .lineLimit(1)
+          }
+          Spacer(minLength: 0)
+          Text(APIClient.SpotifyTrackSearchResult.formatDuration(ms: track.durationMs))
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(GammyTheme.onSurfaceVariant)
+        }
+      }
+    }
+    .padding(GammyTheme.Spacing.sm)
+    .background(
+      RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
+        .fill(GammyTheme.surfaceContainerHigh.opacity(0.94))
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
+        .stroke(
+          LinearGradient(
+            colors: [
+              GammyTheme.primary.opacity(0.38),
+              GammyTheme.secondary.opacity(0.18),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          ),
+          lineWidth: 1
+        )
+    )
+    .shadow(color: GammyTheme.primary.opacity(0.06), radius: 10, y: 5)
   }
 
-  func updateUIView(_ webView: WKWebView, context: Context) {
-    webView.loadHTMLString(Self.htmlAudioDocument(src: url.absoluteString), baseURL: nil)
+  @ViewBuilder
+  private var artwork: some View {
+    if let u = track.preferredArtworkURL {
+      AsyncImage(url: u) { phase in
+        switch phase {
+        case .success(let img):
+          img.resizable().scaledToFill()
+        case .failure:
+          artworkPlaceholder
+        case .empty:
+          ZStack { ProgressView().scaleEffect(0.75) }
+        @unknown default:
+          artworkPlaceholder
+        }
+      }
+      .frame(width: 64, height: 64)
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(GammyTheme.outlineVariant.opacity(0.5), lineWidth: 1)
+      )
+    } else {
+      artworkPlaceholder
+    }
   }
 
-  private static func htmlAudioDocument(src raw: String) -> String {
-    let escaped = raw
-      .replacingOccurrences(of: "&", with: "&amp;")
-      .replacingOccurrences(of: "\"", with: "&quot;")
-      .replacingOccurrences(of: "<", with: "&lt;")
-      .replacingOccurrences(of: ">", with: "&gt;")
-    return """
-    <!DOCTYPE html>
-    <html lang="en"><head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <style>
-      html,body{margin:0;padding:0;background:rgba(244,247,255,0.92);}
-      body{display:flex;align-items:center;justify-content:center;min-height:112px;padding:\(Int(GammyTheme.Spacing.sm));box-sizing:border-box;}
-      audio{width:100%;max-width:100%;accent-color:#5c7cfa;}
-    </style>
-    </head><body>
-    <audio controls preload="metadata" src="\(escaped)"></audio>
-    </body></html>
-    """
+  private var artworkPlaceholder: some View {
+    ZStack {
+      LinearGradient(
+        colors: [GammyTheme.primary.opacity(0.38), GammyTheme.secondary.opacity(0.28)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+      Image(systemName: "music.note")
+        .font(.title2.weight(.medium))
+        .foregroundStyle(.white.opacity(0.95))
+    }
+    .frame(width: 64, height: 64)
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 }
 

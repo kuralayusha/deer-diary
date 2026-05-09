@@ -102,8 +102,9 @@ struct GammySteppedFlowChrome<Content: View>: View {
         }
         .frame(maxWidth: .infinity)
       }
-      .buttonStyle(GammyFlowPrimaryOrMutedButtonStyle(isMuted: primaryUsesMutedStyle))
+      /// `disabled` önce verilmeli; aksi halde iç içe `ButtonStyle` bazen `\.isEnabled` ile gri görünümü kaçırıyordu.
       .disabled(isPrimaryDisabled || isPrimaryLoading)
+      .buttonStyle(GammyFlowPrimaryOrMutedButtonStyle(isMuted: primaryUsesMutedStyle))
       .modifier(OptionalAccessibilityHint(hint: primaryAccessibilityHint))
       .layoutPriority(0)
     }
