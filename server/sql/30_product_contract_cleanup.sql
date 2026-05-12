@@ -11,6 +11,12 @@ alter table public.diary_entries
   drop column if exists journal_highlight,
   drop column if exists journal_lowlight;
 
+alter table public.diary_entries
+  add column if not exists spotify_track_title text,
+  add column if not exists spotify_track_artist text,
+  add column if not exists spotify_track_album_name text,
+  add column if not exists spotify_track_artwork_url text;
+
 alter table public.diary_settings
   drop column if exists reveal_timing,
   drop column if exists reveal_delay_days;

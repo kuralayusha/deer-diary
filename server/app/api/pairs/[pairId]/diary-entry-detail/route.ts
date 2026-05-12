@@ -21,9 +21,19 @@ type DiaryEntryRow = {
   photo_outfit_urls: string[];
   journal_daily: string | null;
   spotify_track_url: string | null;
+  spotify_track_title: string | null;
+  spotify_track_artist: string | null;
+  spotify_track_album_name: string | null;
+  spotify_track_artwork_url: string | null;
   submitted_at: string;
   created_at: string;
   updated_at: string;
+};
+
+type DecoratedDiaryEntryRow = DiaryEntryRow & {
+  photo_daily_urls: string[];
+  photo_food_urls: string[];
+  photo_outfit_urls: string[];
 };
 
 function parseStorageValue(raw: string): { bucket: string; path: string } | null {
@@ -51,7 +61,7 @@ async function toRenderableUrl(
 async function decorateEntryPhotos(
   admin: ReturnType<typeof createServiceRoleClient>,
   entry: DiaryEntryRow,
-): Promise<DiaryEntryRow & { photo_daily_urls: string[]; photo_food_urls: string[]; photo_outfit_urls: string[] }> {
+): Promise<DecoratedDiaryEntryRow> {
   const daily = await Promise.all((entry.photo_daily_urls ?? []).map((v) => toRenderableUrl(admin, v)));
   const food = await Promise.all((entry.photo_food_urls ?? []).map((v) => toRenderableUrl(admin, v)));
   const outfit = await Promise.all((entry.photo_outfit_urls ?? []).map((v) => toRenderableUrl(admin, v)));
@@ -94,6 +104,13 @@ export async function GET(
   const entries = (rows ?? []) as DiaryEntryRow[];
   const viewerEntryRaw = entries.find((e) => e.author_user_id === viewerUserId) ?? null;
   const partnerEntryRaw = entries.find((e) => e.author_user_id === partnerUserId) ?? null;
+
+  const { data: playlist, error: playlistErr } = await admin
+    .from("pair_spotify_playlists")
+    .select("spotify_playlist_id")
+    .eq("pair_id", pairId)
+    .maybeSingle();
+  if (playlistErr) return jsonError(500, playlistErr.message);
 
   const { data: timelineRows, error: timelineErr } = await admin
     .from("diary_entries")
@@ -144,6 +161,7 @@ export async function GET(
     countdown_seconds: countdownSeconds,
     viewer_user_id: viewerUserId,
     partner_user_id: partnerUserId,
+    spotify_playlist_id: playlist?.spotify_playlist_id ?? null,
     viewer_entry: viewerEntry,
     partner_entry: partnerEntry,
   });

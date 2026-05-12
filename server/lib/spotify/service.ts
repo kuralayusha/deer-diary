@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireSpotifyClientCredentials, getSpotifyRedirectUri } from "@/lib/spotify/env";
-import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
+import { resolveSpotifyTrackUri, spotifyTrackIdFromUri } from "@/lib/spotify/parse-track-uri";
 
 const ACCOUNTS = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
@@ -205,6 +205,58 @@ export async function searchTracksRaw(
       images: mapTrackAlbumImages(item),
     },
   })).filter((t) => t.id && t.uri.startsWith("spotify:track:"));
+}
+
+export async function getTrackRaw(
+  input: string,
+): Promise<SpotifySearchTrackJson | null> {
+  const uri = resolveSpotifyTrackUri(input);
+  if (!uri) return null;
+  const id = spotifyTrackIdFromUri(uri);
+  if (!id) return null;
+
+  return getTrackRawById(id);
+}
+
+export async function getTrackRawById(
+  id: string,
+): Promise<SpotifySearchTrackJson | null> {
+  const trackId = id.trim();
+  if (!/^[a-zA-Z0-9]+$/.test(trackId)) return null;
+
+  const admin = createServiceRoleClient();
+  const token = await getValidAccessToken(admin);
+  const item = await spotifyFetchJson<Record<string, unknown>>(
+    token,
+    `/tracks/${encodeURIComponent(trackId)}`,
+  );
+
+  const track: SpotifySearchTrackJson = {
+    id: String(item.id ?? ""),
+    name: String(item.name ?? ""),
+    artists: Array.isArray(item.artists)
+      ? (item.artists as { name?: string }[]).map((a) => ({
+          name: String(a.name ?? ""),
+        }))
+      : [],
+    uri: String(item.uri ?? `spotify:track:${trackId}`),
+    preview_url:
+      item.preview_url === null || typeof item.preview_url === "string"
+        ? item.preview_url
+        : null,
+    external_urls:
+      item.external_urls && typeof item.external_urls === "object"
+        ? (item.external_urls as { spotify?: string })
+        : {},
+    duration_ms: typeof item.duration_ms === "number" ? item.duration_ms : 0,
+    album: {
+      name: mapTrackAlbumName(item),
+      images: mapTrackAlbumImages(item),
+    },
+  };
+
+  if (!track.id || !track.uri.startsWith("spotify:track:")) return null;
+  return track;
 }
 
 export async function fetchSpotifyCurrentUserId(accessToken: string): Promise<string> {

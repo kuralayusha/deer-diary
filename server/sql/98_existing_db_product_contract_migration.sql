@@ -162,6 +162,14 @@ alter table if exists public.diary_entries
   drop column if exists journal_highlight,
   drop column if exists journal_lowlight;
 
+-- Store the selected Spotify track snapshot on diary_entries so read screens do
+-- not need a second Spotify lookup just to render title / artist / artwork.
+alter table if exists public.diary_entries
+  add column if not exists spotify_track_title text,
+  add column if not exists spotify_track_artist text,
+  add column if not exists spotify_track_album_name text,
+  add column if not exists spotify_track_artwork_url text;
+
 -- 3) Photo arrays remain NOT NULL with empty-array defaults; empty is valid.
 do $$
 declare

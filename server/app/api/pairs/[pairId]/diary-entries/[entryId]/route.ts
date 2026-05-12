@@ -20,7 +20,17 @@ type PatchBody = {
   photo_outfit_urls?: string[];
   journal_daily?: string | null;
   spotify_track_url?: string | null;
+  spotify_track_title?: string | null;
+  spotify_track_artist?: string | null;
+  spotify_track_album_name?: string | null;
+  spotify_track_artwork_url?: string | null;
 };
+
+function cleanNullableText(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 export async function GET(
   request: Request,
@@ -104,7 +114,12 @@ export async function PATCH(
     updates.journal_daily = body.journal_daily;
   }
   if (body.spotify_track_url !== undefined) {
-    updates.spotify_track_url = body.spotify_track_url;
+    const spotifyTrackUrl = cleanNullableText(body.spotify_track_url);
+    updates.spotify_track_url = spotifyTrackUrl;
+    updates.spotify_track_title = spotifyTrackUrl ? cleanNullableText(body.spotify_track_title) : null;
+    updates.spotify_track_artist = spotifyTrackUrl ? cleanNullableText(body.spotify_track_artist) : null;
+    updates.spotify_track_album_name = spotifyTrackUrl ? cleanNullableText(body.spotify_track_album_name) : null;
+    updates.spotify_track_artwork_url = spotifyTrackUrl ? cleanNullableText(body.spotify_track_artwork_url) : null;
   }
 
   if (body.photo_daily_urls !== undefined) {
