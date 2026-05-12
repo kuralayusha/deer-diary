@@ -4,12 +4,8 @@ import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const REVEAL_TIMING = new Set(["instant", "after_1_week", "after_1_year"]);
-
 type Body = {
   default_timezone?: string;
-  reveal_timing?: string;
-  reveal_delay_days?: number | null;
   complete_prefs?: boolean;
 };
 
@@ -60,20 +56,6 @@ export async function PATCH(
       return jsonError(400, "default_timezone must be a non-empty string");
     }
     patch.default_timezone = body.default_timezone.trim();
-  }
-
-  if (body.reveal_timing !== undefined) {
-    if (typeof body.reveal_timing !== "string" || !REVEAL_TIMING.has(body.reveal_timing)) {
-      return jsonError(400, "reveal_timing must be instant | after_1_week | after_1_year");
-    }
-    patch.reveal_timing = body.reveal_timing;
-  }
-
-  if (body.reveal_delay_days !== undefined) {
-    if (body.reveal_delay_days !== null && (typeof body.reveal_delay_days !== "number" || body.reveal_delay_days < 0)) {
-      return jsonError(400, "reveal_delay_days must be null or a non-negative integer");
-    }
-    patch.reveal_delay_days = body.reveal_delay_days;
   }
 
   if (body.complete_prefs === true) {

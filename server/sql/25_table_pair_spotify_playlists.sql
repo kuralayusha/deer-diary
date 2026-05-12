@@ -13,4 +13,4 @@ create index if not exists pair_spotify_playlists_playlist_id_idx
   on public.pair_spotify_playlists (spotify_playlist_id);
 
 comment on table public.pair_spotify_playlists is
-  'Maps each pair to a Spotify playlist id under the admin Spotify user.';
+  'Maps each pair to a Spotify playlist id under the admin Spotify user. playlist_name uses Deer Diary - {UserA & UserB}.';

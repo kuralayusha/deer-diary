@@ -15,11 +15,9 @@ type CreateBody = {
   mood_stressed_relaxed?: number | null;
   mood_sad_happy?: number | null;
   mood_tired_energetic?: number | null;
-  photo_daily_urls: string[];
+  photo_daily_urls?: string[];
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
-  journal_highlight?: string | null;
-  journal_lowlight?: string | null;
   journal_daily?: string | null;
   spotify_track_url?: string | null;
 };
@@ -106,11 +104,9 @@ export async function POST(
     mood_stressed_relaxed: clampMoodAxis(body.mood_stressed_relaxed),
     mood_sad_happy: clampMoodAxis(body.mood_sad_happy),
     mood_tired_energetic: clampMoodAxis(body.mood_tired_energetic),
-    photo_daily_urls: body.photo_daily_urls,
+    photo_daily_urls: body.photo_daily_urls ?? [],
     photo_food_urls: body.photo_food_urls ?? [],
     photo_outfit_urls: body.photo_outfit_urls ?? [],
-    journal_highlight: body.journal_highlight ?? null,
-    journal_lowlight: body.journal_lowlight ?? null,
     journal_daily: body.journal_daily ?? null,
     spotify_track_url: body.spotify_track_url ?? null,
   };

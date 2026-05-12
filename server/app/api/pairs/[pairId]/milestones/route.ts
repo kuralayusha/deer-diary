@@ -3,6 +3,13 @@ import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_TYPES = new Set([
+  "relationship_start",
+  "first_date",
+  "first_kiss",
+  "custom",
+]);
+
 type CreateBody = {
   milestone_type: string;
   occurred_on: string;
@@ -59,13 +66,17 @@ export async function POST(
   if (!body.milestone_type?.trim()) {
     return jsonError(400, "milestone_type is required");
   }
+  const milestoneType = body.milestone_type.trim();
+  if (!ALLOWED_TYPES.has(milestoneType)) {
+    return jsonError(400, `Invalid milestone_type: ${milestoneType}`);
+  }
   if (!body.occurred_on) return jsonError(400, "occurred_on is required");
 
   const { data, error } = await auth.ctx.supabase
     .from("pair_milestones")
     .insert({
       pair_id: pairId,
-      milestone_type: body.milestone_type.trim(),
+      milestone_type: milestoneType,
       occurred_on: body.occurred_on,
       title: body.title ?? null,
     })

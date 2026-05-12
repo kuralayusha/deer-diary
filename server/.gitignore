@@ -25,6 +25,7 @@
 
 # misc
 .DS_Store
+DerivedData/
 *.pem
 
 # debug

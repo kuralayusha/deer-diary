@@ -84,12 +84,23 @@ export async function POST(request: Request) {
 
   const { data: activePairs, error: activeErr } = await admin
     .from("pairs")
-    .select("id")
+    .select("id, user_a_id, user_b_id")
     .eq("status", "active")
-    .or(`user_a_id.eq.${accepterId},user_b_id.eq.${accepterId}`);
+    .or(`user_a_id.in.(${inviterId},${accepterId}),user_b_id.in.(${inviterId},${accepterId})`);
 
   if (activeErr) return jsonError(500, activeErr.message);
-  const hasActivePair = Boolean(activePairs && activePairs.length > 0);
+  const inviterHasActivePair = Boolean(
+    (activePairs ?? []).some((p) => p.user_a_id === inviterId || p.user_b_id === inviterId),
+  );
+  const inviteeActivePairIds = (activePairs ?? [])
+    .filter((p) => p.user_a_id === accepterId || p.user_b_id === accepterId)
+    .map((p) => p.id as string)
+    .filter(Boolean);
+  const hasActivePair = inviteeActivePairIds.length > 0;
+
+  if (inviterHasActivePair) {
+    return jsonError(409, "Inviter already has an active pair");
+  }
 
   if (hasActivePair && !body.confirm_replace_pair) {
     return jsonError(428, "confirmation_required", {
@@ -99,8 +110,7 @@ export async function POST(request: Request) {
   }
 
   if (hasActivePair && body.confirm_replace_pair) {
-    const ids = (activePairs ?? []).map((p) => p.id as string);
-    const { error: delErr } = await admin.from("pairs").delete().in("id", ids);
+    const { error: delErr } = await admin.from("pairs").delete().in("id", inviteeActivePairIds);
     if (delErr) return jsonError(500, delErr.message);
   }
 
@@ -121,7 +131,6 @@ export async function POST(request: Request) {
 
   const { error: dsErr } = await admin.from("diary_settings").insert({
     pair_id: pairId,
-    reveal_timing: "instant",
     default_timezone: "UTC",
   });
 
@@ -139,6 +148,14 @@ export async function POST(request: Request) {
     .eq("id", invite.id);
 
   if (updErr) return jsonError(500, updErr.message);
+
+  const { error: revokeErr } = await admin
+    .from("pair_invites")
+    .update({ status: "revoked" })
+    .eq("inviter_user_id", accepterId)
+    .eq("status", "pending");
+
+  if (revokeErr) return jsonError(500, revokeErr.message);
 
   return jsonOk({
     pair,

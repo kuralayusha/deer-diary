@@ -53,20 +53,6 @@ type AdminTokenPatch = Partial<
   >
 >;
 
-function formatPlaylistDisplaySuffix(n: number): string {
-  if (!Number.isFinite(n) || n < 1) return "001";
-  if (n < 1000) return String(Math.floor(n)).padStart(3, "0");
-  return String(Math.floor(n));
-}
-
-async function nextPairPlaylistDisplayNumber(admin: SupabaseClient): Promise<number> {
-  const { data, error } = await admin.rpc("next_pair_playlist_display_number");
-  if (error) throw new Error(error.message);
-  const n = typeof data === "number" ? data : Number(data);
-  if (!Number.isFinite(n)) throw new Error("Invalid playlist display sequence");
-  return n;
-}
-
 async function updateAdminRow(admin: SupabaseClient, patch: AdminTokenPatch) {
   const { error } = await admin
     .from("spotify_admin")
@@ -242,7 +228,7 @@ export async function createPlaylist(
         name,
         /** Listed on the OAuth (admin) Spotify profile; pair members use app auth, not their own Spotify. */
         public: true,
-        description: "Gammy Diary pair playlist (auto-managed).",
+        description: "Deer Diary pair playlist (auto-managed).",
       }),
     },
   );
@@ -269,6 +255,42 @@ export async function addTrackToPlaylistAtPosition0(
   );
 }
 
+async function buildPairPlaylistName(
+  admin: SupabaseClient,
+  pairId: string,
+): Promise<string> {
+  const { data: pair, error: pairErr } = await admin
+    .from("pairs")
+    .select("user_a_id, user_b_id")
+    .eq("id", pairId)
+    .maybeSingle();
+
+  if (pairErr) throw new Error(pairErr.message);
+  if (!pair) throw new Error("Pair not found for Spotify playlist");
+
+  const userAId = pair.user_a_id as string;
+  const userBId = pair.user_b_id as string;
+  const { data: settings, error: settingsErr } = await admin
+    .from("profile_settings")
+    .select("user_id, display_name")
+    .in("user_id", [userAId, userBId]);
+
+  if (settingsErr) throw new Error(settingsErr.message);
+
+  const names = new Map(
+    (settings ?? []).map((row) => [
+      row.user_id as string,
+      typeof row.display_name === "string" && row.display_name.trim()
+        ? row.display_name.trim()
+        : null,
+    ]),
+  );
+
+  const userAName = names.get(userAId) ?? "User A";
+  const userBName = names.get(userBId) ?? "User B";
+  return `Deer Diary - ${userAName} & ${userBName}`;
+}
+
 export async function getOrCreatePlaylistForPair(
   admin: SupabaseClient,
   pairId: string,
@@ -289,8 +311,7 @@ export async function getOrCreatePlaylistForPair(
     await updateAdminRow(admin, { spotify_user_id: spotifyUserId });
   }
 
-  const displayN = await nextPairPlaylistDisplayNumber(admin);
-  const name = `Gammy Diary · ${formatPlaylistDisplaySuffix(displayN)}`;
+  const name = await buildPairPlaylistName(admin, pairId);
   const { id: playlistId } = await createPlaylist(spotifyUserId, name, token);
   const now = new Date().toISOString();
 

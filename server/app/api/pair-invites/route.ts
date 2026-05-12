@@ -1,4 +1,5 @@
-import { randomInviteCode } from "@/lib/api/invite-code";
+import { inviteCodeForUserId } from "@/lib/api/invite-code";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   }
 
   const inviter = auth.ctx.user.id;
+  const admin = createServiceRoleClient();
   const { data: profile } = await auth.ctx.supabase
     .from("profiles")
     .select("id")
@@ -48,6 +50,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const { data: activePairs, error: activeErr } = await admin
+    .from("pairs")
+    .select("id")
+    .eq("status", "active")
+    .or(`user_a_id.eq.${inviter},user_b_id.eq.${inviter}`)
+    .limit(1);
+
+  if (activeErr) return jsonError(500, activeErr.message);
+  if ((activePairs ?? []).length > 0) {
+    return jsonError(409, "User already has an active pair");
+  }
+
   let expiresAt: string | null = null;
   if (typeof body.expires_in_days === "number" && body.expires_in_days > 0) {
     const d = new Date();
@@ -56,16 +70,16 @@ export async function POST(request: Request) {
   }
 
   const nowMs = Date.now();
-  const { data: pendingRows, error: pendErr } = await auth.ctx.supabase
+  const { data: inviteRows, error: pendErr } = await admin
     .from("pair_invites")
     .select("*")
     .eq("inviter_user_id", inviter)
-    .eq("status", "pending")
     .order("created_at", { ascending: false });
 
   if (pendErr) return jsonError(500, pendErr.message);
 
-  const reusable = (pendingRows ?? []).find((row) => {
+  const reusable = (inviteRows ?? []).find((row) => {
+    if (row.status !== "pending") return false;
     const exp = row.expires_at as string | null | undefined;
     return !exp || new Date(exp).getTime() > nowMs;
   });
@@ -74,30 +88,37 @@ export async function POST(request: Request) {
     return jsonOk({ pair_invite: reusable });
   }
 
-  // RLS ile global kod çakışması SELECT’i gerektirmez: UNIQUE ihlalinde yeniden dene.
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const code = randomInviteCode();
-    const { data, error } = await auth.ctx.supabase
+  const code = inviteCodeForUserId(inviter);
+  const latest = inviteRows?.[0];
+
+  if (latest) {
+    const { data, error } = await admin
       .from("pair_invites")
-      .insert({
+      .update({
         invite_code: code,
-        inviter_user_id: inviter,
         status: "pending",
+        accepted_by_user_id: null,
         expires_at: expiresAt,
       })
+      .eq("id", latest.id)
       .select()
       .single();
 
-    if (!error && data) {
-      return jsonOk({ pair_invite: data });
-    }
-
-    const pgCode = error && typeof error === "object" && "code" in error ? String((error as { code: string }).code) : "";
-    if (pgCode === "23505") {
-      continue;
-    }
     if (error) return jsonError(500, error.message);
+    return jsonOk({ pair_invite: data });
   }
 
-  return jsonError(500, "Could not create invite code; try again.");
+  const { data, error } = await admin
+    .from("pair_invites")
+    .insert({
+      invite_code: code,
+      inviter_user_id: inviter,
+      status: "pending",
+      expires_at: expiresAt,
+    })
+    .select()
+    .single();
+
+  if (error) return jsonError(500, error.message);
+  return jsonOk({ pair_invite: data });
 }

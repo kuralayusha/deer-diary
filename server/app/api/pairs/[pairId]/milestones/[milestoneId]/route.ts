@@ -3,6 +3,13 @@ import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_TYPES = new Set([
+  "relationship_start",
+  "first_date",
+  "first_kiss",
+  "custom",
+]);
+
 type PatchBody = {
   milestone_type?: string;
   occurred_on?: string;
@@ -33,7 +40,11 @@ export async function PATCH(
 
   const updates: Record<string, unknown> = {};
   if (body.milestone_type !== undefined) {
-    updates.milestone_type = body.milestone_type.trim();
+    const milestoneType = body.milestone_type.trim();
+    if (!ALLOWED_TYPES.has(milestoneType)) {
+      return jsonError(400, `Invalid milestone_type: ${milestoneType}`);
+    }
+    updates.milestone_type = milestoneType;
   }
   if (body.occurred_on !== undefined) updates.occurred_on = body.occurred_on;
   if (body.title !== undefined) updates.title = body.title;

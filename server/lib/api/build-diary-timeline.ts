@@ -17,7 +17,7 @@ export type TimelineDaySegment = {
   countdown_seconds: number | null;
   can_open: boolean;
   can_view_partner_content: boolean;
-  lock_reason: "missing_own_entry" | "delayed_reveal" | null;
+  lock_reason: "missing_own_entry" | null;
 };
 
 /** Middle of a long empty streak (older than yesterday): "··· These days ···" */
@@ -58,16 +58,6 @@ function* eachCalendarDayInclusive(from: string, to: string): Generator<string> 
   }
 }
 
-function computeUnlockAt(
-  submittedA: string | null,
-  submittedB: string | null,
-  revealDelayDays: number,
-): string | null {
-  if (revealDelayDays <= 0 || !submittedA || !submittedB) return null;
-  const t = Math.max(new Date(submittedA).getTime(), new Date(submittedB).getTime());
-  return new Date(t + revealDelayDays * 86_400_000).toISOString();
-}
-
 function enrichDay(
   date: string,
   sideA: boolean,
@@ -77,45 +67,9 @@ function enrichDay(
   viewerUserId: string,
   userAId: string,
   userBId: string,
-  revealDelayDays: number,
-  now: Date,
-  todayStr: string,
-  yesterdayStr: string,
 ): TimelineDaySegment {
-  const both = sideA && sideB;
   const viewerIsA = viewerUserId === userAId;
   const hasOwn = viewerIsA ? sideA : sideB;
-
-  const unlockAt = both ? computeUnlockAt(submittedA, submittedB, revealDelayDays) : null;
-  const delayActive = revealDelayDays > 0;
-  const mutualUnlocked =
-    both && (!delayActive || (unlockAt != null && now.getTime() >= new Date(unlockAt).getTime()));
-
-  const canViewPartnerContent = both && (!delayActive || mutualUnlocked);
-  const isToday = date === todayStr;
-  const isYesterday = date === yesterdayStr;
-
-  let canOpen = hasOwn || canViewPartnerContent;
-  if (!canOpen && (isToday || isYesterday) && !hasOwn) {
-    canOpen = true;
-  }
-
-  let lock_reason: TimelineDaySegment["lock_reason"] = null;
-  if (!canOpen) {
-    lock_reason = "missing_own_entry";
-  } else if (
-    both &&
-    delayActive &&
-    unlockAt != null &&
-    now.getTime() < new Date(unlockAt).getTime()
-  ) {
-    lock_reason = "delayed_reveal";
-  }
-
-  const countdown_seconds =
-    unlockAt != null && both && delayActive && now.getTime() < new Date(unlockAt).getTime()
-      ? Math.max(0, Math.floor((new Date(unlockAt).getTime() - now.getTime()) / 1000))
-      : null;
 
   return {
     kind: "day",
@@ -124,11 +78,11 @@ function enrichDay(
     side_b_submitted: sideB,
     submitted_at_a: submittedA,
     submitted_at_b: submittedB,
-    unlock_at: unlockAt,
-    countdown_seconds,
-    can_open: canOpen,
-    can_view_partner_content: canViewPartnerContent,
-    lock_reason,
+    unlock_at: null,
+    countdown_seconds: null,
+    can_open: hasOwn,
+    can_view_partner_content: hasOwn,
+    lock_reason: hasOwn ? null : "missing_own_entry",
   };
 }
 
@@ -138,17 +92,13 @@ function flushLockedEmptyRun(
   viewerUserId: string,
   userAId: string,
   userBId: string,
-  revealDelayDays: number,
-  now: Date,
-  todayStr: string,
-  yesterdayStr: string,
 ) {
   if (run.length === 0) return;
 
   if (run.length <= 2) {
     for (const d of run) {
       segments.push(
-        enrichDay(d, false, false, null, null, viewerUserId, userAId, userBId, revealDelayDays, now, todayStr, yesterdayStr),
+        enrichDay(d, false, false, null, null, viewerUserId, userAId, userBId),
       );
     }
     return;
@@ -159,7 +109,7 @@ function flushLockedEmptyRun(
   const middle = run.slice(1, -1);
 
   segments.push(
-    enrichDay(first, false, false, null, null, viewerUserId, userAId, userBId, revealDelayDays, now, todayStr, yesterdayStr),
+    enrichDay(first, false, false, null, null, viewerUserId, userAId, userBId),
   );
 
   if (middle.length > 0) {
@@ -172,7 +122,7 @@ function flushLockedEmptyRun(
   }
 
   segments.push(
-    enrichDay(last, false, false, null, null, viewerUserId, userAId, userBId, revealDelayDays, now, todayStr, yesterdayStr),
+    enrichDay(last, false, false, null, null, viewerUserId, userAId, userBId),
   );
 }
 
@@ -183,11 +133,9 @@ export function buildDiaryTimeline(input: {
   viewerUserId: string;
   viewerIanaTimezone?: string | null;
   entries: RawDiaryEntry[];
-  revealDelayDays: number | null;
   now?: Date;
 }): TimelineSegment[] {
   const now = input.now ?? new Date();
-  const revealDelayDays = Math.max(0, input.revealDelayDays ?? 0);
   const viewerTimeZone = input.viewerIanaTimezone || "UTC";
 
   const pairStart = input.pairCreatedAt.slice(0, 10);
@@ -225,10 +173,6 @@ export function buildDiaryTimeline(input: {
       input.viewerUserId,
       input.userAId,
       input.userBId,
-      revealDelayDays,
-      now,
-      todayStr,
-      yesterdayStr,
     );
     lockedRun = [];
   };
@@ -255,10 +199,6 @@ export function buildDiaryTimeline(input: {
           input.viewerUserId,
           input.userAId,
           input.userBId,
-          revealDelayDays,
-          now,
-          todayStr,
-          yesterdayStr,
         ),
       );
       continue;
@@ -276,10 +216,6 @@ export function buildDiaryTimeline(input: {
           input.viewerUserId,
           input.userAId,
           input.userBId,
-          revealDelayDays,
-          now,
-          todayStr,
-          yesterdayStr,
         ),
       );
       continue;

@@ -39,11 +39,6 @@ export async function GET(
 
   if (eErr) return jsonError(500, eErr.message);
 
-  const revealDelay =
-    typeof ds.reveal_delay_days === "number" && ds.reveal_delay_days > 0
-      ? ds.reveal_delay_days
-      : 0;
-
   const { data: profileSettings, error: profileErr } = await admin
     .from("profile_settings")
     .select("iana_timezone")
@@ -67,7 +62,6 @@ export async function GET(
       author_user_id: string;
       submitted_at: string;
     }[],
-    revealDelayDays: revealDelay,
   });
 
   return jsonOk({

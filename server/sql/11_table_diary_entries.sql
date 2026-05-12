@@ -13,8 +13,6 @@ create table if not exists public.diary_entries (
   photo_daily_urls text[] not null default array[]::text[],
   photo_food_urls text[] not null default array[]::text[],
   photo_outfit_urls text[] not null default array[]::text[],
-  journal_highlight text,
-  journal_lowlight text,
   journal_daily text,
   spotify_track_url text,
   submitted_at timestamptz not null default now(),

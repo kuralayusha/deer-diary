@@ -1,6 +1,5 @@
--- pair_invites: oturum açmış kullanıcı kendi davet satırını ekler; kendi gönderdiği / kabul ettiği satırları okur.
--- `GET/POST /api/pair-invites` kullanıcı JWT kullanır.
--- Preview / accept route’larında service_role kullanıldığı için bu politikaları aşar.
+-- pair_invites: oturum açmış kullanıcı kendi gönderdiği / kabul ettiği satırları okur.
+-- Deterministik kod üretimi ve accept/preview route’ları service_role kullanır.
 
 alter table public.pair_invites enable row level security;
 

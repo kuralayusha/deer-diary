@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_TYPES = new Set([
   "relationship_start",
-  "anniversary",
   "first_date",
   "first_kiss",
   "custom",

@@ -19,8 +19,6 @@ type DiaryEntryRow = {
   photo_daily_urls: string[];
   photo_food_urls: string[];
   photo_outfit_urls: string[];
-  journal_highlight: string | null;
-  journal_lowlight: string | null;
   journal_daily: string | null;
   spotify_track_url: string | null;
   submitted_at: string;
@@ -86,13 +84,6 @@ export async function GET(
 
   const partnerUserId = pair.user_a_id === viewerUserId ? pair.user_b_id : pair.user_a_id;
 
-  const { data: ds, error: dsErr } = await admin
-    .from("diary_settings")
-    .select("*")
-    .eq("pair_id", pairId)
-    .maybeSingle();
-  if (dsErr) return jsonError(500, dsErr.message);
-
   const { data: rows, error } = await admin
     .from("diary_entries")
     .select("*")
@@ -109,11 +100,6 @@ export async function GET(
     .select("entry_date, author_user_id, submitted_at")
     .eq("pair_id", pairId);
   if (timelineErr) return jsonError(500, timelineErr.message);
-
-  const revealDelay =
-    typeof ds?.reveal_delay_days === "number" && ds.reveal_delay_days > 0
-      ? ds.reveal_delay_days
-      : 0;
 
   const { data: profileSettings, error: profileErr } = await admin
     .from("profile_settings")
@@ -138,7 +124,6 @@ export async function GET(
       author_user_id: string;
       submitted_at: string;
     }[],
-    revealDelayDays: revealDelay,
   });
 
   const day = segments.find((s) => s.kind === "day" && s.date === date);

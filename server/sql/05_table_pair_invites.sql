@@ -1,4 +1,4 @@
--- pair_invites: davet kodu / akışı.
+-- pair_invites: deterministik kullanıcı davet kodu / akışı.
 -- FK: sql/06_fk_pair_invites_profiles.sql
 
 create table if not exists public.pair_invites (

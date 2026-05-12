@@ -12,9 +12,7 @@ export type ActivePairRow = {
 
 export type DiarySettingsRow = {
   pair_id: string;
-  reveal_timing: string;
   default_timezone: string;
-  reveal_delay_days: number | null;
   owner_milestones_completed_at: string | null;
   owner_diary_prefs_completed_at: string | null;
   updated_at: string;

@@ -18,8 +18,6 @@ type PatchBody = {
   photo_daily_urls?: string[];
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
-  journal_highlight?: string | null;
-  journal_lowlight?: string | null;
   journal_daily?: string | null;
   spotify_track_url?: string | null;
 };
@@ -101,12 +99,6 @@ export async function PATCH(
   }
   if (body.mood_tired_energetic !== undefined) {
     updates.mood_tired_energetic = clampMoodAxis(body.mood_tired_energetic);
-  }
-  if (body.journal_highlight !== undefined) {
-    updates.journal_highlight = body.journal_highlight;
-  }
-  if (body.journal_lowlight !== undefined) {
-    updates.journal_lowlight = body.journal_lowlight;
   }
   if (body.journal_daily !== undefined) {
     updates.journal_daily = body.journal_daily;
