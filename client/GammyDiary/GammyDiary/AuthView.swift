@@ -1,110 +1,84 @@
 import AuthenticationServices
 import SwiftUI
 
-private enum EmailAuthMode: Int, CaseIterable {
-  case signIn = 0
-  case createAccount = 1
-
-  var title: String {
-    switch self {
-    case .signIn: return String(localized: "Sign in")
-    case .createAccount: return String(localized: "Create account")
-    }
-  }
-}
-
 struct AuthView: View {
   @EnvironmentObject private var auth: AuthViewModel
 
-  @State private var email = ""
-  @State private var password = ""
-  @State private var emailMode: EmailAuthMode = .signIn
   @State private var appleRawNonce: String?
 
   var body: some View {
-    ZStack(alignment: .top) {
-      Color.clear
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
-          GammyKeyboard.dismiss()
-        }
+    VStack(spacing: GammyTheme.Spacing.xl) {
+      Spacer(minLength: GammyTheme.Spacing.xxl)
 
-      VStack(spacing: GammyTheme.Spacing.lg) {
-      Text(String(localized: "Gammy Diary"))
-        .font(GammyTheme.Typography.hero)
-        .foregroundStyle(GammyTheme.onSurface)
-        .padding(.bottom, GammyTheme.Spacing.xs)
+      VStack(spacing: GammyTheme.Spacing.sm) {
+        Image(systemName: "book.pages.fill")
+          .font(.system(size: 48, weight: .semibold))
+          .foregroundStyle(
+            LinearGradient(
+              colors: [GammyTheme.primary, GammyTheme.secondary],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            )
+          )
 
-      Picker(String(localized: "Account mode"), selection: $emailMode) {
-        ForEach(EmailAuthMode.allCases, id: \.rawValue) { mode in
-          Text(mode.title).tag(mode)
-        }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
+        Text(String(localized: "Deer Diary"))
+          .font(GammyTheme.Typography.hero)
+          .foregroundStyle(GammyTheme.onSurface)
 
-      TextField(String(localized: "Email"), text: $email)
-        .textContentType(.emailAddress)
-        .keyboardType(.emailAddress)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .gammyInputField()
-
-      SecureField(String(localized: "Password"), text: $password)
-        .textContentType(emailMode == .signIn ? .password : .newPassword)
-        .gammyInputField()
-
-      Button(action: emailPrimaryAction) {
-        Text(emailMode == .signIn ? String(localized: "Continue") : String(localized: "Register"))
-      }
-      .buttonStyle(GammyPrimaryButtonStyle())
-      .disabled(auth.isBusy || email.isEmpty || password.isEmpty)
-
-      if let msg = auth.errorMessage, !msg.isEmpty {
-        Text(msg)
-          .font(.caption)
-          .foregroundStyle(.red)
+        Text(String(localized: "A calm daily diary for two."))
+          .font(GammyTheme.Typography.flowSupporting)
+          .foregroundStyle(GammyTheme.onSurfaceSecondary)
           .multilineTextAlignment(.center)
-          .lineLimit(3)
-          .onTapGesture { auth.clearError() }
       }
 
-      HStack(spacing: 8) {
-        Rectangle().fill(GammyTheme.outlineVariant).frame(height: 1)
-        Text(String(localized: "or"))
-          .font(.caption.weight(.medium))
-          .foregroundStyle(GammyTheme.onSurface.opacity(0.6))
-        Rectangle().fill(GammyTheme.outlineVariant).frame(height: 1)
-      }
-      .padding(.vertical, 2)
-
-      SignInWithAppleButton(.signIn) { request in
-        let raw = AuthViewModel.makeAppleNonce()
-        appleRawNonce = raw
-        request.requestedScopes = [.fullName, .email]
-        request.nonce = AuthViewModel.appleHashedNonce(forRawNonce: raw)
-      } onCompletion: { result in
-        handleAppleResult(result)
-      }
-      .signInWithAppleButtonStyle(.black)
-      .frame(height: 44)
-      .cornerRadius(10)
-
-      Button(action: { Task { await auth.signInWithGoogle() } }) {
-        HStack {
-          Image(systemName: "g.circle.fill")
-          Text(String(localized: "Continue with Google"))
-            .font(.body.weight(.semibold))
+      VStack(spacing: GammyTheme.Spacing.md) {
+        SignInWithAppleButton(.continue) { request in
+          let raw = AuthViewModel.makeAppleNonce()
+          appleRawNonce = raw
+          request.requestedScopes = [.fullName, .email]
+          request.nonce = AuthViewModel.appleHashedNonce(forRawNonce: raw)
+        } onCompletion: { result in
+          handleAppleResult(result)
         }
-      }
-      .buttonStyle(GammySecondaryButtonStyle())
-      .disabled(auth.isBusy)
+        .signInWithAppleButtonStyle(.black)
+        .frame(height: 50)
+        .clipShape(RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous))
+        .disabled(auth.isBusy)
 
-      Spacer(minLength: 0)
+        Button(action: { Task { await auth.signInWithGoogle() } }) {
+          HStack(spacing: GammyTheme.Spacing.sm) {
+            Image(systemName: "g.circle.fill")
+            Text(String(localized: "Continue with Google"))
+              .font(.body.weight(.semibold))
+          }
+        }
+        .buttonStyle(GammySecondaryButtonStyle())
+        .disabled(auth.isBusy)
+
+        if auth.isBusy {
+          ProgressView()
+            .padding(.top, GammyTheme.Spacing.xs)
+        }
+
+        if let msg = auth.errorMessage, !msg.isEmpty {
+          Text(msg)
+            .font(.caption)
+            .foregroundStyle(GammyTheme.error)
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .onTapGesture { auth.clearError() }
+        }
       }
       .gammyCard()
-      .padding(GammyTheme.Spacing.xl)
+      .padding(.horizontal, GammyTheme.Spacing.xl)
+
+      Text(String(localized: "Email sign-in is no longer available. Use Apple or Google to continue."))
+        .font(GammyTheme.Typography.footnote)
+        .foregroundStyle(GammyTheme.onSurfaceSecondary)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, GammyTheme.Spacing.xl)
+
+      Spacer()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .gammyGlassBackground()
@@ -120,17 +94,6 @@ struct AuthView: View {
       }
     } message: {
       Text(String(localized: "There was an error. Please sign in again."))
-    }
-  }
-
-  private func emailPrimaryAction() {
-    Task {
-      switch emailMode {
-      case .signIn:
-        await auth.signInEmail(email: email, password: password)
-      case .createAccount:
-        await auth.signUpEmail(email: email, password: password)
-      }
     }
   }
 

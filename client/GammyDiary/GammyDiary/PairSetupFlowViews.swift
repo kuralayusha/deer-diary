@@ -9,15 +9,19 @@ struct PairSetupContainerView: View {
   @EnvironmentObject private var root: RootFlowViewModel
   @State private var phase: Int = 0
 
+  private var currentPair: MeResponse.ActivePairDTO {
+    root.activePair ?? activePair
+  }
+
   var body: some View {
     Group {
       switch phase {
       case 0:
-        PairSetupLobbyView(activePair: activePair) {
+        PairSetupLobbyView(activePair: currentPair) {
           phase = 1
         }
       case 1:
-        OwnerPairSetupWizardView(session: session, activePair: activePair, onBackToLobby: { phase = 0 }) {
+        OwnerPairSetupWizardView(session: session, activePair: currentPair, onBackToLobby: { phase = 0 }) {
           Task { await root.loadMe(session: session) }
         }
       default:
@@ -25,6 +29,16 @@ struct PairSetupContainerView: View {
       }
     }
     .animation(.spring(response: 0.42, dampingFraction: 0.88), value: phase)
+    .refreshable {
+      await root.loadMe(session: session)
+    }
+    .task(id: currentPair.id) {
+      while !Task.isCancelled, root.activePair?.pairSetupComplete != true {
+        try? await Task.sleep(nanoseconds: 10_000_000_000)
+        guard !Task.isCancelled else { return }
+        await root.loadMe(session: session, strategy: .staleWhileRevalidate)
+      }
+    }
   }
 }
 
@@ -42,12 +56,7 @@ private struct PairSetupLobbyView: View {
           .font(.title3)
           .foregroundStyle(GammyTheme.onSurface)
 
-        Text(
-          String(
-            localized:
-              "The person who sent the invite finishes a short setup so your shared diary can start."
-          )
-        )
+        Text(lobbyMessage)
         .font(GammyTheme.Typography.body)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
       }
@@ -63,7 +72,11 @@ private struct PairSetupLobbyView: View {
       Group {
         if activePair.isOwner {
           VStack(spacing: GammyTheme.Spacing.sm) {
-            Button(String(localized: "Continue")) {
+            Text(String(localized: "You are paired. Let’s start your diary together."))
+              .font(GammyTheme.Typography.footnote)
+              .foregroundStyle(GammyTheme.onSurfaceSecondary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "Let’s get started")) {
               GammyFeedback.stepChanged()
               onOwnerContinue()
             }
@@ -83,6 +96,13 @@ private struct PairSetupLobbyView: View {
     let b = activePair.displayNameB?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? "Member"
     return "\(a) · \(b)"
   }
+
+  private var lobbyMessage: String {
+    if activePair.isOwner {
+      return String(localized: "Finish one quick setup step so your shared diary can start.")
+    }
+    return String(localized: "Your partner is finishing setup. This screen refreshes automatically.")
+  }
 }
 
 private extension String {
@@ -91,7 +111,7 @@ private extension String {
   }
 }
 
-// MARK: - Owner wizard (4 steps)
+// MARK: - Owner wizard
 
 private struct OwnerPairSetupWizardView: View {
   let session: Session
@@ -101,15 +121,12 @@ private struct OwnerPairSetupWizardView: View {
 
   @State private var step = 0
   @State private var relationshipStart = Calendar.current.date(from: DateComponents(year: 2024, month: 1, day: 1)) ?? Date()
-  @State private var anniversary = Date()
   @State private var timezone: String
-  @State private var revealTiming: String
-  @State private var revealDelayDays: Int
   @State private var isBusy = false
   @State private var errorMessage: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  private let totalSteps = 4
+  private let totalSteps = 1
 
   init(
     session: Session,
@@ -122,29 +139,21 @@ private struct OwnerPairSetupWizardView: View {
     self.onBackToLobby = onBackToLobby
     self.onFinished = onFinished
     _timezone = State(
-      initialValue: activePair.diarySettings?.defaultTimezone ?? TimeZone.current.identifier
+      initialValue: TimeZone.current.identifier
     )
-    _revealTiming = State(initialValue: activePair.diarySettings?.revealTiming ?? "instant")
-    _revealDelayDays = State(initialValue: activePair.diarySettings?.revealDelayDays ?? 0)
   }
 
   private var flowAnimation: Animation {
     reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.88)
   }
 
-  /// Zorunlu seçimler boşsa Continue/Finish devre dışı (şimdilik yalnızca saat dilimi metni).
   private var ownerPrimaryDisabled: Bool {
-    switch step {
-    case 2:
-      return timezone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    default:
-      return false
-    }
+    timezone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   private var ownerPrimaryAccessibilityHint: String? {
-    if step == 2, ownerPrimaryDisabled {
-      return String(localized: "Choose a default timezone to continue.")
+    if ownerPrimaryDisabled {
+      return String(localized: "Device timezone is required to finish setup.")
     }
     return nil
   }
@@ -186,12 +195,8 @@ private struct OwnerPairSetupWizardView: View {
     switch step {
     case 0:
       return String(localized: "Relationship")
-    case 1:
-      return String(localized: "Anniversary")
-    case 2:
-      return String(localized: "Timezone")
     default:
-      return String(localized: "Reveals")
+      return String(localized: "Relationship")
     }
   }
 
@@ -200,14 +205,8 @@ private struct OwnerPairSetupWizardView: View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
       Group {
         switch step {
-        case 0:
-          relationshipStartStep
-        case 1:
-          anniversaryStep
-        case 2:
-          timezoneStep
         default:
-          revealStep
+          relationshipStartStep
         }
       }
       .id(step)
@@ -254,123 +253,22 @@ private struct OwnerPairSetupWizardView: View {
     }
   }
 
-  private var anniversaryStep: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Anniversary"))
-        .font(GammyTheme.Typography.flowStepTitle)
-        .foregroundStyle(GammyTheme.onSurface)
-
-      Text(
-        String(
-          localized: "We’ll use this for yearly reminders. Choose the month and day you celebrate."
-        )
-      )
-      .font(GammyTheme.Typography.flowSupporting)
-      .foregroundStyle(GammyTheme.onSurfaceSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-
-      DatePicker(
-        String(localized: "Anniversary date"),
-        selection: $anniversary,
-        displayedComponents: .date
-      )
-      .labelsHidden()
-      .datePickerStyle(.graphical)
-      .accessibilityLabel(String(localized: "Anniversary date"))
-    }
-  }
-
-  private var timezoneStep: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Default diary timezone"))
-        .font(GammyTheme.Typography.flowStepTitle)
-        .foregroundStyle(GammyTheme.onSurface)
-
-      Text(
-        String(
-          localized: "Entries use this timezone for “today” and reminders. Pick where you usually write."
-        )
-      )
-      .font(GammyTheme.Typography.flowSupporting)
-      .foregroundStyle(GammyTheme.onSurfaceSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-
-      Picker(String(localized: "Timezone"), selection: $timezone) {
-        ForEach(Self.commonTimezones, id: \.self) { id in
-          Text(id).tag(id)
-        }
-      }
-      .pickerStyle(.menu)
-    }
-  }
-
-  private var revealStep: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
-      Text(String(localized: "When entries become visible"))
-        .font(GammyTheme.Typography.flowStepTitle)
-        .foregroundStyle(GammyTheme.onSurface)
-
-      Text(
-        String(
-          localized: "Control how soon your partner can read new entries, and optionally add a short delay."
-        )
-      )
-      .font(GammyTheme.Typography.flowSupporting)
-      .foregroundStyle(GammyTheme.onSurfaceSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-
-      VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-        Text(String(localized: "Reveal timing"))
-          .font(GammyTheme.Typography.flowCardTitle)
-        Picker(String(localized: "Reveal timing"), selection: $revealTiming) {
-          Text(String(localized: "Instant")).tag("instant")
-          Text(String(localized: "After one week")).tag("after_1_week")
-          Text(String(localized: "After one year")).tag("after_1_year")
-        }
-        .pickerStyle(.menu)
-      }
-
-      Stepper(value: $revealDelayDays, in: 0 ... 60, step: 1) {
-        VStack(alignment: .leading, spacing: GammyTheme.Spacing.xs) {
-          Text(String(localized: "Days before mutual read (0 = off)"))
-            .font(GammyTheme.Typography.bodyStrong)
-          Text("\(revealDelayDays) \(String(localized: "days"))")
-            .font(GammyTheme.Typography.footnote)
-            .foregroundStyle(GammyTheme.onSurfaceSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, GammyTheme.Spacing.xs)
-      }
-      .accessibilityLabel(String(localized: "Reveal delay"))
-      .accessibilityValue(Text("\(revealDelayDays)"))
-    }
-  }
-
   @MainActor
   private func handlePrimaryTap() async {
     guard !ownerPrimaryDisabled else { return }
     errorMessage = nil
     switch step {
-    case 1:
-      isBusy = true
-      defer { isBusy = false }
-      do {
-        try await postMilestones()
-        GammyFeedback.stepChanged()
-        withAnimation(flowAnimation) { step += 1 }
-      } catch {
-        errorMessage = error.localizedDescription
-      }
     case totalSteps - 1:
       isBusy = true
       defer { isBusy = false }
       do {
+        try await postMilestones()
         try await APIClient.patchPairDiarySettings(
           session: session,
           pairId: activePair.id,
           defaultTimezone: timezone,
-          revealTiming: revealTiming,
-          revealDelayDays: revealDelayDays,
+          revealTiming: nil,
+          revealDelayDays: nil,
           completePrefs: true
         )
         GammyFeedback.completed()
@@ -389,7 +287,6 @@ private struct OwnerPairSetupWizardView: View {
   private func postMilestones() async throws {
     let milestones: [APIClient.MilestoneInput] = [
       .init(milestoneType: "relationship_start", occurredOn: Self.formatLocalDay(relationshipStart), title: nil),
-      .init(milestoneType: "anniversary", occurredOn: Self.formatLocalDay(anniversary), title: nil),
     ]
     try await APIClient.postPairMilestonesSetup(session: session, pairId: activePair.id, milestones: milestones)
   }
@@ -400,19 +297,4 @@ private struct OwnerPairSetupWizardView: View {
     return String(format: "%04d-%02d-%02d", y, m, d)
   }
 
-  private static let commonTimezones: [String] = {
-    var ids = TimeZone.knownTimeZoneIdentifiers.sorted()
-    let preferred = ["UTC", "Europe/Istanbul", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo"]
-    var seen = Set<String>()
-    var out: [String] = []
-    for p in preferred where ids.contains(p) {
-      out.append(p)
-      seen.insert(p)
-    }
-    for id in ids where !seen.contains(id) {
-      out.append(id)
-      seen.insert(id)
-    }
-    return out
-  }()
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct AppRootView: View {
   @EnvironmentObject private var auth: AuthViewModel
   @EnvironmentObject private var root: RootFlowViewModel
+  @EnvironmentObject private var localization: AppLocalization
 
   var body: some View {
     Group {
@@ -27,6 +28,9 @@ struct AppRootView: View {
         guard let session = auth.session, root.onboardingCompleted else { return }
         await root.evaluatePendingInvite(session: session)
       }
+    }
+    .onChange(of: root.profileLanguageCode) { _, code in
+      localization.syncServerLanguageCode(code)
     }
   }
 }

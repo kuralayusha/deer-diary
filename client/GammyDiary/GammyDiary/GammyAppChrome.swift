@@ -27,7 +27,7 @@ struct GammyAppChrome<Content: View>: View {
               DashboardHomeView()
             }
 
-            Tab(String(localized: "Dear Diary"), systemImage: "book.pages", value: .diary) {
+            Tab(String(localized: "Deer Diary"), systemImage: "book.pages", value: .diary) {
               content()
             }
 

@@ -6,6 +6,7 @@ struct InviteAcceptanceView: View {
   let session: Session
   let onFinished: () -> Void
 
+  @EnvironmentObject private var localization: AppLocalization
   @State private var isBusy = false
   @State private var errorMessage: String?
 
@@ -14,26 +15,23 @@ struct InviteAcceptanceView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
           if prompt.inviteeHasActivePair {
-            Text("!!! \(String(localized: "Replace your current pair?"))")
+            Text("!!! \(localization.string("Replace your current pair?"))")
               .font(.title3.weight(.bold))
               .foregroundStyle(GammyTheme.error)
 
             Text(
-              String(
-                localized:
-                  "You are already connected with someone. Accepting this invite will end that connection and permanently delete the shared diary data tied to it."
-              )
+              localization.string("You are already connected with someone. Accepting this invite will end that connection and permanently delete the shared diary data tied to it.")
             )
             .font(.body)
             .foregroundStyle(.secondary)
           } else {
             Text(
-              String(localized: "You’ve been invited")
+              localization.string("You’ve been invited")
             )
             .font(.title3.weight(.semibold))
 
             (Text(verbatim: "\(prompt.inviterName) ")
-              + Text(String(localized: "invited you to pair on Gammy Diary.")))
+              + Text(localization.string("invited you to pair on Deer Diary.")))
             .font(.body)
             .foregroundStyle(.secondary)
           }
@@ -46,18 +44,18 @@ struct InviteAcceptanceView: View {
         }
         .padding()
       }
-      .navigationTitle(String(localized: "Pair invite"))
+      .navigationTitle(localization.string("Pair invite"))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(String(localized: "Not now")) {
+          Button(localization.string("Not now")) {
             PendingInviteStore.clear()
             onFinished()
           }
           .disabled(isBusy)
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(prompt.inviteeHasActivePair ? String(localized: "Replace and accept") : String(localized: "Accept")) {
+          Button(prompt.inviteeHasActivePair ? localization.string("Replace and accept") : localization.string("Accept")) {
             Task { await accept() }
           }
           .disabled(isBusy)

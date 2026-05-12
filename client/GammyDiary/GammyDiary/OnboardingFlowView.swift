@@ -1,7 +1,7 @@
 import SwiftUI
 import Supabase
 
-/// Üç adım: dil (yalnızca EN), görünen ad, foto (stub); her Continue `PATCH /api/me/settings`.
+/// İki adım: dil ve görünen ad; her Continue `PATCH /api/me/settings`.
 struct OnboardingFlowView: View {
   let session: Session
   let initialDisplayName: String
@@ -13,8 +13,9 @@ struct OnboardingFlowView: View {
   @State private var errorMessage: String?
   @FocusState private var isNameFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @EnvironmentObject private var localization: AppLocalization
 
-  private let totalSteps = 3
+  private let totalSteps = 2
 
   init(session: Session, initialDisplayName: String, onFinished: @escaping () async -> Void) {
     self.session = session
@@ -28,9 +29,9 @@ struct OnboardingFlowView: View {
       GammySteppedFlowChrome(
         currentStepOneBased: step + 1,
         totalSteps: totalSteps,
-        progressAccessibilityLabel: String(localized: "Profile setup progress"),
+        progressAccessibilityLabel: localization.string("Profile setup progress"),
         content: { stepContent },
-        primaryButtonTitle: step < 2 ? String(localized: "Continue") : String(localized: "Finish"),
+        primaryButtonTitle: step < totalSteps - 1 ? localization.string("Continue") : localization.string("Finish"),
         isPrimaryDisabled: primaryDisabled,
         isPrimaryLoading: isBusy,
         onPrimaryTap: { Task { await handleNext() } },
@@ -51,7 +52,7 @@ struct OnboardingFlowView: View {
       )
       .animation(flowAnimation, value: step)
       .gammyGlassBackground()
-      .navigationTitle(String(localized: "Set up your profile"))
+      .navigationTitle(localization.string("Set up your profile"))
       .navigationBarTitleDisplayMode(step == 0 ? .large : .inline)
     }
   }
@@ -61,8 +62,7 @@ struct OnboardingFlowView: View {
     Group {
       switch step {
       case 0: languageStep
-      case 1: nameStep
-      default: photoStep
+      default: nameStep
       }
     }
     .id(step)
@@ -107,48 +107,87 @@ struct OnboardingFlowView: View {
 
   private var primaryAccessibilityHint: String? {
     if step == 1, !isNameStepValid {
-      return String(localized: "Enter your display name to continue.")
+      return localization.string("Enter your display name to continue.")
     }
     return nil
   }
 
   private var languageStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Choose your language"))
+      Text(localization.string("Choose your language"))
         .font(GammyTheme.Typography.flowStepTitle)
         .foregroundStyle(GammyTheme.onSurface)
 
-      Text(String(localized: "English is available for now. More languages will arrive later."))
+      Text(localization.string("You can change the app language now. English remains the primary language."))
         .font(GammyTheme.Typography.flowSupporting)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
         .fixedSize(horizontal: false, vertical: true)
 
-      Picker(String(localized: "Language"), selection: .constant("en")) {
-        Text(String(localized: "English")).tag("en")
+      VStack(spacing: GammyTheme.Spacing.sm) {
+        ForEach(AppLanguage.allCases) { language in
+          languageChoiceButton(language)
+        }
       }
-      .pickerStyle(.inline)
-      .disabled(true)
-      .accessibilityLabel(String(localized: "Language"))
 
-      Text(String(localized: "You can change this when other languages launch."))
+      Text(localization.string("Language changes apply immediately in the app UI; system permission prompts may still use the device language."))
         .font(GammyTheme.Typography.footnote)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  private func languageChoiceButton(_ language: AppLanguage) -> some View {
+    Button {
+      localization.setLanguage(language)
+      GammyFeedback.stepChanged()
+    } label: {
+      HStack(spacing: GammyTheme.Spacing.md) {
+        Text(language.flag)
+          .font(.largeTitle)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(localization.languageName(language))
+            .font(GammyTheme.Typography.bodyStrong)
+            .foregroundStyle(GammyTheme.onSurface)
+          Text(language.rawValue.uppercased())
+            .font(GammyTheme.Typography.footnote)
+            .foregroundStyle(GammyTheme.onSurfaceSecondary)
+        }
+        Spacer()
+        if localization.language == language {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.title3)
+            .foregroundStyle(GammyTheme.primary)
+        }
+      }
+      .padding(GammyTheme.Spacing.md)
+      .background(
+        RoundedRectangle(cornerRadius: GammyTheme.Radius.md, style: .continuous)
+          .fill(GammyTheme.elevatedSurface.opacity(localization.language == language ? 0.98 : 0.72))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: GammyTheme.Radius.md, style: .continuous)
+          .stroke(
+            localization.language == language ? GammyTheme.primary.opacity(0.55) : GammyTheme.outlineVariant.opacity(0.7),
+            lineWidth: 1
+          )
+      )
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("\(localization.languageName(language)), \(language.rawValue.uppercased())")
+  }
+
   private var nameStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Tell us your name"))
+      Text(localization.string("Tell us your name"))
         .font(GammyTheme.Typography.flowStepTitle)
         .foregroundStyle(GammyTheme.onSurface)
 
-      Text(String(localized: "This is how you’ll appear to your partner and in your diary."))
+      Text(localization.string("This is how you’ll appear to your partner and in your diary."))
         .font(GammyTheme.Typography.flowSupporting)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
         .fixedSize(horizontal: false, vertical: true)
 
-      TextField(String(localized: "Your name"), text: $displayName)
+      TextField(localization.string("Your name"), text: $displayName)
         .focused($isNameFocused)
         .gammyInputField()
         .textContentType(.name)
@@ -157,56 +196,12 @@ struct OnboardingFlowView: View {
         .onSubmit { Task { await handleNext() } }
 
       if !isNameStepValid {
-        Text(String(localized: "Enter a display name to continue."))
+        Text(localization.string("Enter a display name to continue."))
           .font(GammyTheme.Typography.footnote)
           .foregroundStyle(GammyTheme.error)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var photoStep: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
-      Text(String(localized: "Add a profile photo"))
-        .font(GammyTheme.Typography.flowStepTitle)
-        .foregroundStyle(GammyTheme.onSurface)
-
-      Text(String(localized: "A photo helps your partner recognize you. You can skip changes for now."))
-        .font(GammyTheme.Typography.flowSupporting)
-        .foregroundStyle(GammyTheme.onSurfaceSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-
-      HStack {
-        Spacer()
-        Circle()
-          .strokeBorder(GammyTheme.outlineVariant.opacity(0.85), lineWidth: 1)
-          .frame(width: 120, height: 120)
-          .overlay {
-            Image(systemName: "person.crop.circle.fill")
-              .font(.system(size: 56))
-              .foregroundStyle(GammyTheme.onSurfaceVariant.opacity(0.45))
-          }
-        Spacer()
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(String(localized: "Profile photo placeholder"))
-
-      VStack(spacing: GammyTheme.Spacing.sm) {
-        Button(String(localized: "Edit")) {}
-          .buttonStyle(GammySecondaryButtonStyle())
-          .disabled(true)
-        Button(String(localized: "Choose new photo")) {}
-          .buttonStyle(GammySecondaryButtonStyle())
-          .disabled(true)
-      }
-      .frame(maxWidth: .infinity)
-
-      Text(String(localized: "Photo changes will be available in a future update."))
-        .font(GammyTheme.Typography.footnote)
-        .foregroundStyle(GammyTheme.onSurfaceSecondary)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-    }
   }
 
   @MainActor
@@ -219,11 +214,10 @@ struct OnboardingFlowView: View {
     do {
       switch step {
       case 0:
-        try await APIClient.patchSettings(session: session, body: LanguagePatch(language: "en"))
-      case 1:
+        try await APIClient.patchSettings(session: session, body: LanguagePatch(language: localization.language.rawValue))
+      default:
         let name = trimmedDisplayName.isEmpty ? initialDisplayName : trimmedDisplayName
         try await APIClient.patchSettings(session: session, body: DisplayNamePatch(displayName: name))
-      default:
         let iso = ISO8601DateFormatter().string(from: Date())
         try await APIClient.patchSettings(session: session, body: OnboardingDonePatch(onboardingCompletedAt: iso))
         await onFinished()

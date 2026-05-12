@@ -35,11 +35,11 @@ final class RootFlowViewModel: ObservableObject {
   /// `/me` veya cache’ten en az bir kez profil uygulandı (soğuk başarısızlıkta onboarding yanlış göstermemek için).
   @Published private(set) var hasAppliedMeSnapshot = false
 
-  /// İlk ağ hatası: kullanıcı Reload ile tek deneme; ikinci ardışık hatada çıkış.
+  /// Ardışık ağ hatalarında sakin retry sonrası Reload yüzeyi; yalnız gerçek oturum hatası çıkışa gider.
   @Published var showUnexpectedMeErrorDialog = false
 
   private var cachedMeByUserId: [UUID: MeResponse] = [:]
-  /// Başarılı `getMe` sonrası sıfırlanır; ardışık hata sayısı (Reload sonrası ikinci hata → çıkış).
+  /// Başarılı `getMe` sonrası sıfırlanır; ardışık transient hata sayısı.
   private var consecutiveMeFetchFailures = 0
 
   func reset() {
@@ -90,7 +90,7 @@ final class RootFlowViewModel: ObservableObject {
 
   private func refreshMeFromNetwork(session: Session, userId: UUID) async {
     do {
-      let me = try await APIClient.getMe(session: session)
+      let me = try await getMeWithCalmRetry(session: session)
       cachedMeByUserId[userId] = me
       consecutiveMeFetchFailures = 0
       showUnexpectedMeErrorDialog = false
@@ -100,18 +100,30 @@ final class RootFlowViewModel: ObservableObject {
     }
   }
 
+  private func getMeWithCalmRetry(session: Session) async throws -> MeResponse {
+    var lastError: Error?
+    for attempt in 0..<3 {
+      do {
+        return try await APIClient.getMe(session: session)
+      } catch {
+        if APIClient.isSessionInvalidError(error) {
+          throw error
+        }
+        lastError = error
+        let delayMs = [350, 800, 1400][min(attempt, 2)]
+        try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+      }
+    }
+    throw lastError ?? APIClientError.http(-1, nil)
+  }
+
   private func handleMeRelatedFailure(_ error: Error) {
     if APIClient.isSessionInvalidError(error) {
       // `APIClient.request` 401 vb. için zaten `gammySessionInvalid` yayınlar; çift çıkış önlenir.
       return
     }
     consecutiveMeFetchFailures += 1
-    if consecutiveMeFetchFailures >= 2 {
-      showUnexpectedMeErrorDialog = false
-      NotificationCenter.default.post(name: .gammyReloginRequired, object: nil)
-    } else {
-      showUnexpectedMeErrorDialog = true
-    }
+    showUnexpectedMeErrorDialog = true
   }
 
   /// Bellek önbelleği veya ilk karede tam ekran spinner’dan kaçınmak için senkron uygula.
@@ -149,12 +161,25 @@ final class RootFlowViewModel: ObservableObject {
   }
 
   func evaluatePendingInvite(session: Session) async {
-    if activePair != nil { return }
+    if activePair != nil {
+      PendingInviteStore.clear()
+      return
+    }
     guard let code = PendingInviteStore.peek() else { return }
     do {
       let p = try await APIClient.previewInvite(session: session, code: code)
       guard p.valid else {
         PendingInviteStore.clear()
+        return
+      }
+      if !p.inviteeHasActivePair {
+        try await APIClient.acceptInvite(session: session, code: code, confirmReplacePair: false)
+        PendingInviteStore.clear()
+        let me = try await APIClient.getMe(session: session)
+        cachedMeByUserId[session.user.id] = me
+        consecutiveMeFetchFailures = 0
+        showUnexpectedMeErrorDialog = false
+        await applyMe(me, session: session)
         return
       }
       invitePrompt = InvitePrompt(
@@ -186,4 +211,25 @@ final class RootFlowViewModel: ObservableObject {
       // Sessiz: hesap ekranında ek yüzey yok; bir sonraki `loadMe` sunucu ile hizalar.
     }
   }
+
+  func updateProfileLanguage(session: Session, language: AppLanguage) async {
+    guard language.rawValue != profileLanguageCode else { return }
+    do {
+      try await APIClient.patchSettings(
+        session: session,
+        body: ProfileLanguagePatchBody(language: language.rawValue)
+      )
+      profileLanguageCode = language.rawValue
+    } catch {
+      // Sessiz kal; bir sonraki `/me` sunucu durumunu geri uygular.
+    }
+  }
+
+  func applyProfileAvatarURL(_ avatarURL: String?) {
+    profileAvatarURL = avatarURL
+  }
+}
+
+private struct ProfileLanguagePatchBody: Encodable {
+  let language: String
 }

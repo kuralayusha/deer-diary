@@ -1,0 +1,1985 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "!!! %@" : {
+
+    },
+    "%@" : {
+
+    },
+    "%@ – %@ · %lldd" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@ · %3$lldd"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld / %lld · min %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld / %2$lld · min %3$lld"
+          }
+        }
+      }
+    },
+    "%lld/30" : {
+
+    },
+    "A calm daily diary for two." : {
+
+    },
+    "Accept" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kabul et"
+          }
+        }
+      }
+    },
+    "Account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap"
+          }
+        }
+      }
+    },
+    "Add a food photo if you’d like, or tap Skip below to continue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a food photo if you’d like, or tap Skip below to continue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstersen bir yemek fotoğrafı ekle veya devam etmek için aşağıdaki Atla düğmesine dokun."
+          }
+        }
+      }
+    },
+    "Add a photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraf ekle"
+          }
+        }
+      }
+    },
+    "Add a profile photo" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a profile photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil fotoğrafı ekle"
+          }
+        }
+      }
+    },
+    "Add an outfit snap if you’d like, or tap Skip below to continue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an outfit snap if you’d like, or tap Skip below to continue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstersen bir kombin fotoğrafı ekle veya devam etmek için aşağıdaki Atla düğmesine dokun."
+          }
+        }
+      }
+    },
+    "Add at least one daily photo to continue." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add at least one daily photo to continue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam etmek için en az bir günlük fotoğraf ekle."
+          }
+        }
+      }
+    },
+    "Add at least one photo for this entry." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add at least one photo for this entry."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kayıt için en az bir fotoğraf ekle."
+          }
+        }
+      }
+    },
+    "Add daily photos if you’d like, or tap Skip below to continue." : {
+
+    },
+    "Add your daily diary" : {
+
+    },
+    "Adjust stress, happiness, and energy. 5 is neutral." : {
+
+    },
+    "Allow camera access in Settings to take photos for your diary." : {
+
+    },
+    "Anniversary" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anniversary"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yıl dönümü"
+          }
+        }
+      }
+    },
+    "Apple" : {
+
+    },
+    "Are you sure you want to remove this selection?" : {
+
+    },
+    "Back" : {
+
+    },
+    "Best moment of the day" : {
+
+    },
+    "Both entries are submitted. Partner content unlocks after the reveal delay." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both entries are submitted. Partner content unlocks after the reveal delay."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İki kayıt da gönderildi. Partner içeriği görünme gecikmesinden sonra açılacak."
+          }
+        }
+      }
+    },
+    "Both entries unlocked" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both entries unlocked"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İki kayıt da açıldı"
+          }
+        }
+      }
+    },
+    "Broke Pair" : {
+
+    },
+    "Broke Pair is a stub for now." : {
+
+    },
+    "Camera access" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera erişimi"
+          }
+        }
+      }
+    },
+    "Camera isn’t available on this device." : {
+
+    },
+    "Camera unavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera unavailable"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera kullanılamıyor"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vazgeç"
+          }
+        }
+      }
+    },
+    "Choose a song or clear the search to skip." : {
+
+    },
+    "Choose photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraf seç"
+          }
+        }
+      }
+    },
+    "Choose whether to pick from your library or use the camera." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose whether to pick from your library or use the camera."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kütüphaneden seçmeyi veya kamerayı kullanmayı seç."
+          }
+        }
+      }
+    },
+    "Choose your language" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your language"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dilini seç"
+          }
+        }
+      }
+    },
+    "Close" : {
+
+    },
+    "Completed" : {
+
+    },
+    "Confirm Delete Account" : {
+
+    },
+    "Continue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam et"
+          }
+        }
+      }
+    },
+    "Continue with Google" : {
+
+    },
+    "Copied" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalandı"
+          }
+        }
+      }
+    },
+    "Could not use this photo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not use this photo."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu fotoğraf kullanılamadı."
+          }
+        }
+      }
+    },
+    "Create Diary — %@" : {
+      "comment" : "Title with entry date, e.g. Create Diary — 09 May"
+    },
+    "Daily" : {
+
+    },
+    "Daily diary submitted" : {
+
+    },
+    "Daily photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük fotoğraf"
+          }
+        }
+      }
+    },
+    "Daily photos" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily photos"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük fotoğraflar"
+          }
+        }
+      }
+    },
+    "Daily song" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily song"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günün şarkısı"
+          }
+        }
+      }
+    },
+    "Dashboard" : {
+
+    },
+    "Dear Diary" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dear Diary"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sevgili Günlük"
+          }
+        }
+      }
+    },
+    "Deer Diary" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete Account" : {
+
+    },
+    "Delete account request saved as a stub." : {
+
+    },
+    "Device timezone is required to finish setup." : {
+
+    },
+    "Diary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diary"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük"
+          }
+        }
+      }
+    },
+    "Diary & Pair Settings" : {
+
+    },
+    "Diary creation progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diary creation progress"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük oluşturma ilerlemesi"
+          }
+        }
+      }
+    },
+    "Diary entry must be at most 50,000 characters." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diary entry must be at most 50,000 characters."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük kaydı en fazla 50.000 karakter olmalı."
+          }
+        }
+      }
+    },
+    "Display name" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görünen ad"
+          }
+        }
+      }
+    },
+    "Display Name" : {
+
+    },
+    "Done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamam"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düzenle"
+          }
+        }
+      }
+    },
+    "Edit display name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit display name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görünen adı düzenle"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-posta"
+          }
+        }
+      }
+    },
+    "Email sign-in is no longer available. Use Apple or Google to continue." : {
+
+    },
+    "Energetic" : {
+
+    },
+    "English" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "English"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İngilizce"
+          }
+        }
+      }
+    },
+    "Enter a display name to continue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a display name to continue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam etmek için görünen adını gir."
+          }
+        }
+      }
+    },
+    "Enter an invite code" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an invite code"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet kodu gir"
+          }
+        }
+      }
+    },
+    "Enter at least 3 characters." : {
+
+    },
+    "Enter your display name to continue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your display name to continue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam etmek için görünen adını gir."
+          }
+        }
+      }
+    },
+    "Final chance to complete yesterday." : {
+
+    },
+    "Finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitir"
+          }
+        }
+      }
+    },
+    "Finish one quick setup step so your shared diary can start." : {
+
+    },
+    "Food" : {
+
+    },
+    "Food photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yemek fotoğrafı"
+          }
+        }
+      }
+    },
+    "Food photos" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food photos"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yemek fotoğrafları"
+          }
+        }
+      }
+    },
+    "Deer Diary" : {
+
+    },
+    "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deer Diary iki kişiyle çalışır. Partnerinin katılıp ortak günlüğünüzü başlatması için davet linkini paylaş."
+          }
+        }
+      }
+    },
+    "Google" : {
+
+    },
+    "Happy" : {
+
+    },
+    "Hardest moment" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hardest moment"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En zor an"
+          }
+        }
+      }
+    },
+    "Hardest moment of the day" : {
+
+    },
+    "Home" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana sayfa"
+          }
+        }
+      }
+    },
+    "How was your mood?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How was your mood?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruh halin nasıldı?"
+          }
+        }
+      }
+    },
+    "Incomplete" : {
+
+    },
+    "Invite code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite code"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet kodu"
+          }
+        }
+      }
+    },
+    "Invite code not found" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite code not found"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet kodu bulunamadı"
+          }
+        }
+      }
+    },
+    "Invite your partner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite your partner"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partnerini davet et"
+          }
+        }
+      }
+    },
+    "invited you to pair on Deer Diary." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "invited you to pair on Deer Diary."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seni Deer Diary’de eşleşmeye davet etti."
+          }
+        }
+      }
+    },
+    "Keep typing — at least 50 characters required." : {
+
+    },
+    "Language" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dil"
+          }
+        }
+      }
+    },
+    "Language changes apply immediately in the app UI; system permission prompts may still use the device language." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language changes apply immediately in the app UI; system permission prompts may still use the device language."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dil değişiklikleri uygulama arayüzünde hemen uygulanır; sistem izin pencereleri cihaz dilini kullanmaya devam edebilir."
+          }
+        }
+      }
+    },
+    "Leave this device safely" : {
+
+    },
+    "Let’s get started" : {
+
+    },
+    "Loading…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükleniyor…"
+          }
+        }
+      }
+    },
+    "Locked" : {
+
+    },
+    "Login Type" : {
+
+    },
+    "Member" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Member"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üye"
+          }
+        }
+      }
+    },
+    "Missing Apple identity token" : {
+
+    },
+    "Missing Apple nonce state" : {
+
+    },
+    "No details available" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No details available"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detay yok"
+          }
+        }
+      }
+    },
+    "No diaries" : {
+
+    },
+    "No email on file" : {
+
+    },
+    "No one has written yet. Take the first step ✨" : {
+
+    },
+    "No one wrote yet. Today is your last chance ⏳" : {
+
+    },
+    "No photo selected yet." : {
+
+    },
+    "No timeline data" : {
+
+    },
+    "Not now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "Not selected" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not selected"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilmedi"
+          }
+        }
+      }
+    },
+    "Not submitted" : {
+
+    },
+    "Not submitted yet — still open" : {
+
+    },
+    "OK" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamam"
+          }
+        }
+      }
+    },
+    "Only the pair owner can edit this date." : {
+
+    },
+    "Oops, there was an unexpected error!" : {
+
+    },
+    "Open diary" : {
+
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarları aç"
+          }
+        }
+      }
+    },
+    "or enter an invite code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "or enter an invite code"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "veya bir davet kodu gir"
+          }
+        }
+      }
+    },
+    "Outfit" : {
+
+    },
+    "Outfit photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outfit photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kombin fotoğrafı"
+          }
+        }
+      }
+    },
+    "Outfit photos" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outfit photos"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kombin fotoğrafları"
+          }
+        }
+      }
+    },
+    "Pair invite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair invite"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşme daveti"
+          }
+        }
+      }
+    },
+    "Pair setup" : {
+
+    },
+    "Pair setup progress" : {
+
+    },
+    "Partner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partner"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partner"
+          }
+        }
+      }
+    },
+    "Partner card locked" : {
+
+    },
+    "Partner content is not available yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partner content is not available yet."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partner içeriği henüz kullanılamıyor."
+          }
+        }
+      }
+    },
+    "Photo Library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Library"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraf arşivi"
+          }
+        }
+      }
+    },
+    "Photo, name, language, account details" : {
+
+    },
+    "Pick photo from gallery" : {
+
+    },
+    "Pick photo from gallery, zoom it into the circle, then save when avatar upload is available." : {
+
+    },
+    "Pick the day your relationship began. You can fine-tune details later in settings." : {
+
+    },
+    "Playlist display name" : {
+
+    },
+    "Playlist rename is ready in the UI. Backend Spotify playlist update API is still pending." : {
+
+    },
+    "Please add at least one daily photo." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please add at least one daily photo."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lütfen en az bir günlük fotoğraf ekle."
+          }
+        }
+      }
+    },
+    "Please sign in again" : {
+
+    },
+    "Please write at least 50 characters for your diary." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please write at least 50 characters for your diary."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lütfen günlüğün için en az 50 karakter yaz."
+          }
+        }
+      }
+    },
+    "Preview" : {
+
+    },
+    "Preview how this entry will look, then save it." : {
+
+    },
+    "Profile photo upload is ready in the UI. Backend avatar upload API is still pending." : {
+
+    },
+    "Profile Settings" : {
+
+    },
+    "Profile setup progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile setup progress"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil kurulum ilerlemesi"
+          }
+        }
+      }
+    },
+    "Ready! You can open this diary together." : {
+
+    },
+    "Relationship" : {
+
+    },
+    "Relationship date saved." : {
+
+    },
+    "Relationship date, pair actions, Spotify playlist" : {
+
+    },
+    "Relationship start" : {
+
+    },
+    "Relationship Start" : {
+
+    },
+    "Relationship start date" : {
+
+    },
+    "Relaxed" : {
+
+    },
+    "Reload" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenile"
+          }
+        }
+      }
+    },
+    "Remind your partner" : {
+
+    },
+    "Remove photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğrafı kaldır"
+          }
+        }
+      }
+    },
+    "Remove photo?" : {
+
+    },
+    "Remove song" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove song"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarkıyı kaldır"
+          }
+        }
+      }
+    },
+    "Replace and accept" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace and accept"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Değiştir ve kabul et"
+          }
+        }
+      }
+    },
+    "Replace your current pair?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace your current pair?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut eşleşmeni değiştirmek mi istiyorsun?"
+          }
+        }
+      }
+    },
+    "Required — at least 50 characters, at most 50,000. Leading or trailing spaces don’t count." : {
+
+    },
+    "Retry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekrar dene"
+          }
+        }
+      }
+    },
+    "Review" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrol et"
+          }
+        }
+      }
+    },
+    "Sad" : {
+
+    },
+    "Sad to happy" : {
+
+    },
+    "Sad–Happy" : {
+
+    },
+    "Save Photo" : {
+
+    },
+    "Save Playlist Name" : {
+
+    },
+    "Save Relationship Date" : {
+
+    },
+    "Saving your diary…" : {
+
+    },
+    "Search artist or song…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search artist or song…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanatçı veya şarkı ara…"
+          }
+        }
+      }
+    },
+    "Search Spotify (3+ characters), pick a track, or skip." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Spotify (3+ characters), pick a track, or skip."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify’da ara (3+ karakter), bir şarkı seç veya atla."
+          }
+        }
+      }
+    },
+    "Select the code to copy it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select the code to copy it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalamak için kodu seç."
+          }
+        }
+      }
+    },
+    "Set up your profile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up your profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilini kur"
+          }
+        }
+      }
+    },
+    "Share invite link" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share invite link"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet linkini paylaş"
+          }
+        }
+      }
+    },
+    "Side A" : {
+
+    },
+    "Side B" : {
+
+    },
+    "Sign out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yap"
+          }
+        }
+      }
+    },
+    "Sign Out" : {
+
+    },
+    "Skip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atla"
+          }
+        }
+      }
+    },
+    "Skips adding photos for this step." : {
+
+    },
+    "Spotify Playlist Name" : {
+
+    },
+    "Starts setup steps" : {
+
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Stressed" : {
+
+    },
+    "Stressed to relaxed" : {
+
+    },
+    "Stressed–Relaxed" : {
+
+    },
+    "Submit your own entry first to unlock partner content." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit your own entry first to unlock partner content."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partner içeriğini açmak için önce kendi kaydını gönder."
+          }
+        }
+      }
+    },
+    "Take Photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Photo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraf çek"
+          }
+        }
+      }
+    },
+    "Tap the photo to remove it from this diary entry." : {
+
+    },
+    "Tell us your name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell us your name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bize adını söyle"
+          }
+        }
+      }
+    },
+    "There was an error. Please sign in again." : {
+
+    },
+    "These Days You Were Not Here" : {
+
+    },
+    "This action is currently unavailable." : {
+
+    },
+    "This action is not connected to the database yet. When enabled, your pair will become inactive, you will not be able to rejoin that pair, and shared data will remain stored until your partner leaves the pair." : {
+
+    },
+    "This day stayed empty. Some days are just for living." : {
+
+    },
+    "This is how you’ll appear to your partner and in your diary." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is how you’ll appear to your partner and in your diary."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partnerine ve günlüğünde bu adla görüneceksin."
+          }
+        }
+      }
+    },
+    "This will be connected after the backend pair lifecycle endpoint is ready." : {
+
+    },
+    "Tired" : {
+
+    },
+    "Tired to energetic" : {
+
+    },
+    "Tired–Energetic" : {
+
+    },
+    "Today" : {
+
+    },
+    "Turkish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turkish"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Türkçe"
+          }
+        }
+      }
+    },
+    "Type delete my account" : {
+
+    },
+    "Unknown" : {
+
+    },
+    "View your daily diary" : {
+
+    },
+    "We’re sorry something went wrong on our end. You can try again — if it happens again, you’ll be asked to sign in again." : {
+
+    },
+    "When did you start dating?" : {
+
+    },
+    "Write anything about your day…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write anything about your day…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günün hakkında istediğini yaz…"
+          }
+        }
+      }
+    },
+    "Write between 50 and 50,000 characters for your diary to continue." : {
+
+    },
+    "Write your daily diary" : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "You" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sen"
+          }
+        }
+      }
+    },
+    "You are already connected with someone. Accepting this invite will end that connection and permanently delete the shared diary data tied to it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are already connected with someone. Accepting this invite will end that connection and permanently delete the shared diary data tied to it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaten biriyle eşleşmişsin. Bu daveti kabul etmek mevcut bağlantıyı bitirir ve ona bağlı ortak günlük verilerini kalıcı olarak siler."
+          }
+        }
+      }
+    },
+    "You are paired. Let’s start your diary together." : {
+
+    },
+    "You can change the app language now. English remains the primary language." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change the app language now. English remains the primary language."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama dilini şimdi değiştirebilirsin. İngilizce ana dil olarak kalır."
+          }
+        }
+      }
+    },
+    "You did not submit an entry for this day." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You did not submit an entry for this day."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu gün için kayıt göndermedin."
+          }
+        }
+      }
+    },
+    "You showed up for each other, that's everything." : {
+
+    },
+    "You wrote but your partner did not. This day stayed incomplete." : {
+
+    },
+    "You wrote. Final day for your partner to complete ⏳" : {
+
+    },
+    "You wrote. Now waiting for your partner 💭" : {
+
+    },
+    "You’re paired" : {
+
+    },
+    "You’re signed in" : {
+
+    },
+    "You’ve been invited" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve been invited"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet edildin"
+          }
+        }
+      }
+    },
+    "Your diary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your diary"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlüğün"
+          }
+        }
+      }
+    },
+    "Your entry is visible" : {
+
+    },
+    "Your invite code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your invite code"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davet kodun"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adın"
+          }
+        }
+      }
+    },
+    "Your partner has not submitted yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your partner has not submitted yet."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partnerin henüz göndermedi."
+          }
+        }
+      }
+    },
+    "Your partner is finishing setup. This screen refreshes automatically." : {
+
+    },
+    "Your partner wrote but you did not. Your daily diary is locked now." : {
+
+    },
+    "Your partner wrote today. Add yours to unlock together ✨" : {
+
+    },
+    "Your partner wrote yesterday. Last day: add yours now ✨" : {
+
+    },
+    "Zoom profile photo" : {
+
+    }
+  },
+  "version" : "1.0"
+}

@@ -43,9 +43,7 @@ struct MeResponse: Decodable {
 
   struct DiarySettingsForPairDTO: Decodable {
     let pairId: UUID?
-    let revealTiming: String?
     let defaultTimezone: String?
-    let revealDelayDays: Int?
     let ownerMilestonesCompletedAt: String?
     let ownerDiaryPrefsCompletedAt: String?
   }
@@ -59,6 +57,8 @@ struct MeResponse: Decodable {
     let isOwner: Bool
     let displayNameA: String?
     let displayNameB: String?
+    let relationshipStartOn: String?
+    let spotifyPlaylistName: String?
     let diarySettings: DiarySettingsForPairDTO?
     let pairSetupComplete: Bool
     let ownerMilestonesCompleted: Bool
@@ -114,6 +114,8 @@ struct DiaryEntryDetailResponse: Decodable {
   let countdownSeconds: Int?
   let viewerUserId: UUID
   let partnerUserId: UUID
+  let viewerDisplayName: String?
+  let partnerDisplayName: String?
   let viewerEntry: DiaryEntryDTO?
   let partnerEntry: DiaryEntryDTO?
 }
@@ -598,6 +600,21 @@ enum APIClient {
     let revealTiming: String?
     let revealDelayDays: Int?
     let completePrefs: Bool
+
+    enum CodingKeys: String, CodingKey {
+      case defaultTimezone
+      case revealTiming
+      case revealDelayDays
+      case completePrefs
+    }
+
+    func encode(to encoder: Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeIfPresent(defaultTimezone, forKey: .defaultTimezone)
+      try container.encodeIfPresent(revealTiming, forKey: .revealTiming)
+      try container.encodeIfPresent(revealDelayDays, forKey: .revealDelayDays)
+      try container.encode(completePrefs, forKey: .completePrefs)
+    }
   }
 
   struct DiaryEntryUpsertBody: Encodable {

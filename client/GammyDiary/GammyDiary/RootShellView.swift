@@ -4,6 +4,7 @@ import Supabase
 struct RootShellView: View {
   @EnvironmentObject private var auth: AuthViewModel
   @EnvironmentObject private var root: RootFlowViewModel
+  @EnvironmentObject private var localization: AppLocalization
   @StateObject private var pairDiaryTimelineStore = PairDiaryTimelineStore()
 
   private var unexpectedErrorAlertBinding: Binding<Bool> {
@@ -36,6 +37,14 @@ struct RootShellView: View {
           }
         }
           .environmentObject(pairDiaryTimelineStore)
+          .task(id: root.activePair?.id) {
+            guard
+              AppConfig.shouldEnableLiveServices,
+              let pair = root.activePair,
+              pair.pairSetupComplete
+            else { return }
+            await pairDiaryTimelineStore.prefetchInitialCards(session: session, pairId: pair.id)
+          }
           .sheet(item: $root.invitePrompt) { prompt in
             InviteAcceptanceView(prompt: prompt, session: session) {
               root.clearInvitePrompt()
@@ -50,6 +59,10 @@ struct RootShellView: View {
     .onAppear {
       guard let session = auth.session else { return }
       root.applyCachedMeIfPresent(session: session)
+      localization.syncServerLanguageCode(root.profileLanguageCode)
+    }
+    .onChange(of: root.profileLanguageCode) { _, newValue in
+      localization.syncServerLanguageCode(newValue)
     }
     .alert(
       String(localized: "Oops, there was an unexpected error!"),

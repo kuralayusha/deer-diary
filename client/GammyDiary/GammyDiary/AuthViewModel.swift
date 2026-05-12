@@ -2,6 +2,7 @@ import AuthenticationServices
 import Combine
 import CryptoKit
 import Foundation
+import Security
 import Supabase
 
 @MainActor
@@ -195,33 +196,6 @@ final class AuthViewModel: ObservableObject {
     errorMessage = nil
   }
 
-  func signInEmail(email: String, password: String) async {
-    isBusy = true
-    defer { isBusy = false }
-    do {
-      _ = try await client.auth.signIn(email: email, password: password)
-      session = try await client.auth.session
-    } catch {
-      errorMessage = error.localizedDescription
-    }
-  }
-
-  func signUpEmail(email: String, password: String) async {
-    isBusy = true
-    defer { isBusy = false }
-    do {
-      let response = try await client.auth.signUp(email: email, password: password)
-      if let sess = response.session {
-        session = sess
-      } else {
-        errorMessage =
-          "Account created. If email confirmation is enabled, check your inbox to finish sign-in."
-      }
-    } catch {
-      errorMessage = error.localizedDescription
-    }
-  }
-
   func signInWithGoogle() async {
     isBusy = true
     defer { isBusy = false }
@@ -283,13 +257,23 @@ final class AuthViewModel: ObservableObject {
 
   /// Random nonce for Sign in with Apple (raw) — send same value to Supabase as `nonce`.
   static func makeAppleNonce() -> String {
-    UUID().uuidString.replacingOccurrences(of: "-", with: "")
+    let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+    var result = ""
+    var randoms = [UInt8](repeating: 0, count: 32)
+    let status = SecRandomCopyBytes(kSecRandomDefault, randoms.count, &randoms)
+    if status != errSecSuccess {
+      return UUID().uuidString.replacingOccurrences(of: "-", with: "")
+    }
+    for random in randoms {
+      result.append(charset[Int(random) % charset.count])
+    }
+    return result
   }
 
-  /// Apple expects the `nonce` on `ASAuthorizationAppleIDRequest` to be a SHA-256 hash of the raw nonce, base64-encoded.
+  /// Apple expects the request nonce to be the SHA-256 hex digest of the raw nonce.
   static func appleHashedNonce(forRawNonce raw: String) -> String {
-    let data = Data(SHA256.hash(data: Data(raw.utf8)))
-    return data.base64EncodedString()
+    let digest = SHA256.hash(data: Data(raw.utf8))
+    return digest.map { String(format: "%02x", $0) }.joined()
   }
 }
 

@@ -43,6 +43,11 @@ final class PairDiaryTimelineStore: ObservableObject {
     await fetch(session: session, pairId: pairId)
   }
 
+  /// Root seviyesinde çağrılır; Dear Diary sekmesi açılmadan ilk kartları belleğe alır.
+  func prefetchInitialCards(session: Session, pairId: UUID) async {
+    await loadIfNeeded(session: session, pairId: pairId)
+  }
+
   /// Çekmece yenileme veya bildirim sonrası: her zaman sunucudan güncelle.
   func forceRefresh(session: Session, pairId: UUID) async {
     await fetch(session: session, pairId: pairId)

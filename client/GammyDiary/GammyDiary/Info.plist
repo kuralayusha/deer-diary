@@ -2,10 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleDisplayName</key>
+	<string>Deer Diary</string>
+	<key>CFBundleName</key>
+	<string>Deer Diary</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Gammy Diary needs camera access to attach photos to your diary entries.</string>
+	<string>Deer Diary needs camera access to attach photos to your diary entries.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Gammy Diary needs photo library access to attach images to your diary entries.</string>
+	<string>Deer Diary needs photo library access to attach images to your diary entries.</string>
 	<key>InviteWebBaseURL</key>
 	<string>https://your-app.example.com</string>
 	<key>CFBundleURLTypes</key>
