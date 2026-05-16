@@ -58,9 +58,7 @@ export async function POST(
   if (dsErr) return jsonError(500, dsErr.message);
   if (!dsRow) return jsonError(404, "diary_settings missing for pair");
 
-  if (dsRow.owner_milestones_completed_at) {
-    return jsonError(409, "Milestones setup already completed");
-  }
+  const setupAlreadyCompleted = Boolean(dsRow.owner_milestones_completed_at);
 
   const types = new Set<string>();
   for (const m of milestones) {
@@ -76,7 +74,7 @@ export async function POST(
     types.add(m.milestone_type);
   }
 
-  if (!types.has("relationship_start")) {
+  if (!setupAlreadyCompleted && !types.has("relationship_start")) {
     return jsonError(400, "relationship_start milestone is required");
   }
 
@@ -86,6 +84,29 @@ export async function POST(
     occurred_on: m.occurred_on.slice(0, 10),
     title: m.title?.trim() ? m.title.trim() : null,
   }));
+
+  if (setupAlreadyCompleted) {
+    // Settings / re-save: only replace the milestone types sent in the body.
+    for (const type of types) {
+      const { error: delTypeErr } = await admin
+        .from("pair_milestones")
+        .delete()
+        .eq("pair_id", pairId)
+        .eq("milestone_type", type);
+      if (delTypeErr) return jsonError(500, delTypeErr.message);
+    }
+
+    const { error: insErr } = await admin.from("pair_milestones").insert(rows);
+    if (insErr) return jsonError(500, insErr.message);
+
+    const { error: touchErr } = await admin
+      .from("diary_settings")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("pair_id", pairId);
+    if (touchErr) return jsonError(500, touchErr.message);
+
+    return jsonOk({ ok: true, updated: true });
+  }
 
   const { error: delErr } = await admin.from("pair_milestones").delete().eq("pair_id", pairId);
   if (delErr) return jsonError(500, delErr.message);
