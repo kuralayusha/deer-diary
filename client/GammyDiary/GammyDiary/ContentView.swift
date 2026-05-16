@@ -3,6 +3,7 @@ import Supabase
 
 struct ContentView: View {
   @EnvironmentObject private var auth: AuthViewModel
+  @EnvironmentObject private var localization: AppLocalization
 
   var body: some View {
     VStack(spacing: 16) {
@@ -10,7 +11,7 @@ struct ContentView: View {
         .font(.system(size: 48))
         .foregroundStyle(GammyTheme.primary)
 
-      Text(String(localized: "You’re signed in"))
+      Text(localization.string("You’re signed in"))
         .font(.title3.weight(.semibold))
 
       if let email = auth.session?.user.email {
@@ -19,7 +20,7 @@ struct ContentView: View {
           .foregroundStyle(.secondary)
       }
 
-      Button(String(localized: "Sign out")) {
+      Button(localization.string("Sign out")) {
         Task { await auth.signOut() }
       }
       .buttonStyle(.borderedProminent)
@@ -35,4 +36,5 @@ struct ContentView: View {
 #Preview {
   ContentView()
     .environmentObject(AuthViewModel())
+    .environmentObject(AppLocalization())
 }

@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import Combine
 
 enum AppLanguage: String, CaseIterable, Identifiable {
   case english = "en"
@@ -46,6 +45,11 @@ final class AppLocalization: ObservableObject {
 
   func string(_ key: String.LocalizationValue) -> String {
     String(localized: key, bundle: .main, locale: locale)
+  }
+
+  /// String Catalog anahtarı çalışma anında (ör. `dashboard.title`) verildiğinde seçilen dil ile çözer.
+  func string(catalogKey key: String) -> String {
+    String(localized: String.LocalizationValue(stringLiteral: key), bundle: .main, locale: locale)
   }
 
   func languageName(_ language: AppLanguage) -> String {

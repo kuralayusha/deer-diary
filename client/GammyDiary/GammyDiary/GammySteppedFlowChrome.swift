@@ -3,6 +3,8 @@ import SwiftUI
 /// Çok adımlı akışlar için: üstte ilerleme + kaydırılabilir içerik + alt safe area üstünde sabit CTA.
 /// İsteğe bağlı sol **Back** (`showsBottomBack`) ve muted ana aksiyon (`primaryUsesMutedStyle`, örn. Skip).
 struct GammySteppedFlowChrome<Content: View>: View {
+  @EnvironmentObject private var localization: AppLocalization
+
   let currentStepOneBased: Int
   let totalSteps: Int
   /// Erişilebilirlik için kısa akış adı (ör. "Diary creation progress").
@@ -68,7 +70,12 @@ struct GammySteppedFlowChrome<Content: View>: View {
     GammySegmentedStepProgressBar(
       currentStepOneBased: currentStepOneBased,
       totalSteps: totalSteps,
-      accessibilityLabelText: progressAccessibilityLabel
+      accessibilityLabelText: progressAccessibilityLabel,
+      accessibilityStepValue: String(
+        format: localization.string("Step %lld of %lld"),
+        currentStepOneBased,
+        totalSteps
+      )
     )
     .padding(.horizontal, GammyTheme.Spacing.xl)
     .padding(.top, GammyTheme.Spacing.sm)
@@ -79,7 +86,7 @@ struct GammySteppedFlowChrome<Content: View>: View {
     HStack(alignment: .center, spacing: GammyTheme.Spacing.sm) {
       if showsBottomBack {
         Button(action: { onBottomBack?() }) {
-          Text(String(localized: "Back"))
+          Text(localization.string("Back"))
             .lineLimit(1)
             .minimumScaleFactor(0.9)
         }
@@ -88,7 +95,7 @@ struct GammySteppedFlowChrome<Content: View>: View {
         /// Primary düğüm daha yüksek öncelikte olduğunda dar ekranda Back sıfır genişliğe sıkışıyordu.
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(2)
-        .accessibilityLabel(String(localized: "Back"))
+        .accessibilityLabel(localization.string("Back"))
       }
 
       Button(action: onPrimaryTap) {
@@ -119,6 +126,7 @@ private struct GammySegmentedStepProgressBar: View {
   let currentStepOneBased: Int
   let totalSteps: Int
   let accessibilityLabelText: String
+  let accessibilityStepValue: String
 
   private let barHeight: CGFloat = 5
   private let segmentCorner: CGFloat = 4
@@ -131,7 +139,7 @@ private struct GammySegmentedStepProgressBar: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(accessibilityLabelText))
-    .accessibilityValue(Text(String(localized: "Step \(currentStepOneBased) of \(totalSteps)")))
+    .accessibilityValue(Text(accessibilityStepValue))
   }
 
   private func segment(at index: Int) -> some View {

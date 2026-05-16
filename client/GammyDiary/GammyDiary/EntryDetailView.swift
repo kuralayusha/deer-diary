@@ -13,7 +13,9 @@ struct EntryDetailView: View {
   @State private var zoomedPhotoURL: String?
   @State private var carouselPhotoURLs: [String] = []
   @State private var selectedCarouselURL: String?
+  @State private var spotifyTracksByURI: [String: APIClient.SpotifyTrackSearchResult] = [:]
   @EnvironmentObject private var root: RootFlowViewModel
+  @EnvironmentObject private var localization: AppLocalization
 
   var body: some View {
     ScrollView {
@@ -26,7 +28,7 @@ struct EntryDetailView: View {
           VStack(spacing: 8) {
             Text(errorMessage)
               .foregroundStyle(GammyTheme.error)
-            Button(String(localized: "Retry")) {
+            Button(localization.string("Retry")) {
               Task { await load() }
             }
             .buttonStyle(GammyPrimaryButtonStyle())
@@ -35,7 +37,7 @@ struct EntryDetailView: View {
         } else if let detail {
           compareCards(detail)
         } else {
-          Text(String(localized: "No details available"))
+          Text(localization.string("No details available"))
             .foregroundStyle(.secondary)
             .gammyCard()
         }
@@ -43,7 +45,7 @@ struct EntryDetailView: View {
       .padding(GammyTheme.Spacing.md)
     }
     .gammyGlassBackground()
-    .navigationTitle(Self.displayDate(date))
+    .navigationTitle(localizedNavigationDate(date))
     .navigationBarTitleDisplayMode(.inline)
     .task { await load() }
     .overlay {
@@ -67,14 +69,11 @@ struct EntryDetailView: View {
 
   private var headerRow: some View {
     HStack(alignment: .firstTextBaseline) {
-      Text(Self.displayDate(date))
-        .font(GammyTheme.Typography.section)
-        .foregroundStyle(GammyTheme.onSurface)
       Spacer()
       if let detail {
         lockBadge(detail: detail)
       } else if isLoading {
-        Text(String(localized: "Loading…"))
+        Text(localization.string("Loading…"))
           .font(.footnote)
           .foregroundStyle(.secondary)
       }
@@ -85,15 +84,15 @@ struct EntryDetailView: View {
   @ViewBuilder
   private func lockBadge(detail: DiaryEntryDetailResponse) -> some View {
     if detail.canViewPartnerContent {
-      Label(String(localized: "Both entries unlocked"), systemImage: "lock.open.fill")
+      Label(localization.string("Both entries unlocked"), systemImage: "lock.open.fill")
         .font(.footnote.weight(.semibold))
         .foregroundStyle(GammyTheme.success)
     } else if detail.canOpen {
-      Label(String(localized: "Your entry is visible"), systemImage: "person.fill")
+      Label(localization.string("Your entry is visible"), systemImage: "person.fill")
         .font(.footnote.weight(.semibold))
         .foregroundStyle(GammyTheme.primary)
     } else {
-      Label(String(localized: "Locked"), systemImage: "lock.fill")
+      Label(localization.string("Locked"), systemImage: "lock.fill")
         .font(.footnote.weight(.semibold))
         .foregroundStyle(GammyTheme.warning)
       Text(lockDescription(detail.lockReason))
@@ -109,7 +108,7 @@ struct EntryDetailView: View {
           title: partnerName(detail),
           accent: GammyTheme.primary,
           entry: detail.partnerEntry,
-          placeholder: String(localized: "Your partner has not submitted yet.")
+          placeholder: localization.string("Your partner has not submitted yet.")
         )
       } else {
         lockedPartnerCard(detail)
@@ -119,7 +118,7 @@ struct EntryDetailView: View {
         title: viewerName(detail),
         accent: GammyTheme.accent,
         entry: detail.viewerEntry,
-        placeholder: String(localized: "You did not submit an entry for this day.")
+        placeholder: localization.string("You did not submit an entry for this day.")
       )
     }
   }
@@ -134,7 +133,7 @@ struct EntryDetailView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .gammyCard()
-    .accessibilityLabel(String(localized: "Partner card locked"))
+    .accessibilityLabel(localization.string("Partner card locked"))
   }
 
   private func entryCard(
@@ -152,11 +151,11 @@ struct EntryDetailView: View {
 
       if let entry {
         moodAxesSummary(entry: entry)
-        mediaSection(title: String(localized: "Daily"), urls: entry.photoDailyUrls)
-        mediaSection(title: String(localized: "Food"), urls: entry.photoFoodUrls)
-        mediaSection(title: String(localized: "Outfit"), urls: entry.photoOutfitUrls)
-        textBlock(title: String(localized: "Diary"), text: entry.journalDaily)
-        songCard(uri: entry.spotifyTrackUrl)
+        mediaSection(title: localization.string("Daily"), urls: entry.photoDailyUrls)
+        mediaSection(title: localization.string("Food"), urls: entry.photoFoodUrls)
+        mediaSection(title: localization.string("Outfit"), urls: entry.photoOutfitUrls)
+        textBlock(title: localization.string("Diary"), text: entry.journalDaily)
+        songCard(entry: entry, playlistId: detail?.spotifyPlaylistId)
       } else {
         Text(placeholder)
           .font(.subheadline)
@@ -175,9 +174,9 @@ struct EntryDetailView: View {
   @ViewBuilder
   private func moodAxesSummary(entry: DiaryEntryDTO) -> some View {
     VStack(spacing: GammyTheme.Spacing.sm) {
-      moodBar(label: String(localized: "Stressed–Relaxed"), value: entry.moodStressedRelaxed)
-      moodBar(label: String(localized: "Sad–Happy"), value: entry.moodSadHappy)
-      moodBar(label: String(localized: "Tired–Energetic"), value: entry.moodTiredEnergetic)
+      moodBar(label: localization.string("Stressed–Relaxed"), value: entry.moodStressedRelaxed)
+      moodBar(label: localization.string("Sad–Happy"), value: entry.moodSadHappy)
+      moodBar(label: localization.string("Tired–Energetic"), value: entry.moodTiredEnergetic)
     }
   }
 
@@ -289,56 +288,86 @@ struct EntryDetailView: View {
     errorMessage = nil
     defer { isLoading = false }
     do {
-      detail = try await APIClient.getDiaryEntryDetail(
+      let loadedDetail = try await APIClient.getDiaryEntryDetail(
         session: session,
         pairId: pairId,
         date: date
       )
+      detail = loadedDetail
+      await loadSpotifyTrackMetadata(for: loadedDetail)
     } catch {
       errorMessage = error.localizedDescription
+    }
+  }
+
+  @MainActor
+  private func loadSpotifyTrackMetadata(for detail: DiaryEntryDetailResponse) async {
+    let uris = [
+      detail.viewerEntry?.spotifyTrackTitle?.nilIfBlank == nil ? detail.viewerEntry?.spotifyTrackUrl : nil,
+      detail.partnerEntry?.spotifyTrackTitle?.nilIfBlank == nil ? detail.partnerEntry?.spotifyTrackUrl : nil,
+    ]
+    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+    .filter { !$0.isEmpty }
+
+    for uri in Set(uris) where spotifyTracksByURI[uri] == nil {
+      do {
+        let track = try await APIClient.getSpotifyTrack(session: session, uri: uri)
+        spotifyTracksByURI[uri] = track
+        spotifyTracksByURI[track.uri] = track
+      } catch {
+        // Keep the diary readable even if Spotify metadata is temporarily unavailable.
+        continue
+      }
     }
   }
 
   private func lockDescription(_ reason: String?) -> String {
     switch reason {
     case "missing_own_entry":
-      return String(localized: "Submit your own entry first to unlock partner content.")
+      return localization.string("Submit your own entry first to unlock partner content.")
     default:
-      return String(localized: "Partner content is not available yet.")
+      return localization.string("Partner content is not available yet.")
     }
   }
 
   @ViewBuilder
-  private func songCard(uri: String?) -> some View {
-    if let uri, !uri.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+  private func songCard(entry: DiaryEntryDTO, playlistId: String?) -> some View {
+    if let rawURI = entry.spotifyTrackUrl, !rawURI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      let trimmedURI = rawURI.trimmingCharacters(in: .whitespacesAndNewlines)
+      let track = entry.spotifyTrack ?? spotifyTracksByURI[trimmedURI]
+      let title = entry.spotifyTrackTitle?.nilIfBlank ?? track?.name ?? localization.string("Daily song")
+      let artist = entry.spotifyTrackArtist?.nilIfBlank ?? track?.artistsDisplayLine
+      let album = entry.spotifyTrackAlbumName?.nilIfBlank ?? track?.album.name
+      let artworkURL = entry.spotifyTrackArtworkUrl?.nilIfBlank.flatMap { URL(string: $0) } ?? track?.preferredArtworkURL
       Button {
-        // TODO: Backend needs playlist context (playlist id/uri + track uri) so Spotify opens the pair playlist at this song.
-        if let url = URL(string: uri) {
+        if let url = SpotifyOpenLink.openTrackURLWithPlaylistContext(trackValue: trimmedURI, playlistId: playlistId) {
+          UIApplication.shared.open(url)
+        } else if let urlString = track?.externalUrls?.spotify, let url = URL(string: urlString) {
+          UIApplication.shared.open(url)
+        } else if let url = URL(string: trimmedURI) {
           UIApplication.shared.open(url)
         }
       } label: {
         HStack(spacing: GammyTheme.Spacing.sm) {
-          ZStack {
-            LinearGradient(
-              colors: [GammyTheme.primary.opacity(0.42), GammyTheme.secondary.opacity(0.32)],
-              startPoint: .topLeading,
-              endPoint: .bottomTrailing
-            )
-            Image(systemName: "music.note")
-              .font(.title2.weight(.medium))
-              .foregroundStyle(.white.opacity(0.95))
-          }
-          .frame(width: 64, height: 64)
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          spotifyArtwork(url: artworkURL)
 
           VStack(alignment: .leading, spacing: 4) {
-            Text(String(localized: "Daily song"))
+            Text(title)
               .font(GammyTheme.Typography.bodyStrong)
               .foregroundStyle(GammyTheme.onSurface)
-            Text(uri)
-              .font(GammyTheme.Typography.footnote)
-              .foregroundStyle(GammyTheme.onSurfaceSecondary)
               .lineLimit(2)
+            if let artist, !artist.isEmpty {
+              Text(artist)
+                .font(GammyTheme.Typography.footnote)
+                .foregroundStyle(GammyTheme.primary.opacity(0.92))
+                .lineLimit(1)
+            }
+            if let album, !album.isEmpty {
+              Text(album)
+                .font(GammyTheme.Typography.footnote)
+                .foregroundStyle(GammyTheme.onSurfaceSecondary)
+                .lineLimit(1)
+            }
           }
           Spacer()
           Image(systemName: "arrow.up.right")
@@ -352,6 +381,41 @@ struct EntryDetailView: View {
       }
       .buttonStyle(.plain)
     }
+  }
+
+  @ViewBuilder
+  private func spotifyArtwork(url: URL?) -> some View {
+    if let url {
+      AsyncImage(url: url) { phase in
+        switch phase {
+        case .success(let image):
+          image.resizable().scaledToFill()
+        case .empty:
+          ZStack { ProgressView() }
+        default:
+          spotifyArtworkPlaceholder
+        }
+      }
+      .frame(width: 64, height: 64)
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    } else {
+      spotifyArtworkPlaceholder
+    }
+  }
+
+  private var spotifyArtworkPlaceholder: some View {
+    ZStack {
+      LinearGradient(
+        colors: [GammyTheme.primary.opacity(0.42), GammyTheme.secondary.opacity(0.32)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+      Image(systemName: "music.note")
+        .font(.title2.weight(.medium))
+        .foregroundStyle(.white.opacity(0.95))
+    }
+    .frame(width: 64, height: 64)
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
   private var photoCarousel: some View {
@@ -376,7 +440,7 @@ struct EntryDetailView: View {
         }
       }
       .tabViewStyle(.page)
-      Button(String(localized: "Close")) {
+      Button(localization.string("Close")) {
         selectedCarouselURL = nil
       }
       .foregroundStyle(.white)
@@ -403,13 +467,13 @@ struct EntryDetailView: View {
   private func viewerName(_ detail: DiaryEntryDetailResponse) -> String {
     detail.viewerDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
       ?? name(for: detail.viewerUserId)
-      ?? String(localized: "You")
+      ?? localization.string("You")
   }
 
   private func partnerName(_ detail: DiaryEntryDetailResponse) -> String {
     detail.partnerDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
       ?? name(for: detail.partnerUserId)
-      ?? String(localized: "Partner")
+      ?? localization.string("Partner")
   }
 
   private func name(for userId: UUID) -> String? {
@@ -419,7 +483,7 @@ struct EntryDetailView: View {
     return nil
   }
 
-  private static func displayDate(_ isoDate: String) -> String {
+  private func localizedNavigationDate(_ isoDate: String) -> String {
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -427,7 +491,7 @@ struct EntryDetailView: View {
     guard let date = formatter.date(from: isoDate) else { return isoDate }
     let out = DateFormatter()
     out.calendar = Calendar(identifier: .gregorian)
-    out.locale = .current
+    out.locale = localization.locale
     out.dateFormat = "dd MMMM yyyy"
     return out.string(from: date)
   }

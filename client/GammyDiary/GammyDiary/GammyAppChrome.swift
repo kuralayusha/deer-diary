@@ -11,6 +11,7 @@ struct GammyAppChrome<Content: View>: View {
 
   @EnvironmentObject private var auth: AuthViewModel
   @EnvironmentObject private var root: RootFlowViewModel
+  @EnvironmentObject private var localization: AppLocalization
   @State private var selectedTab: BottomTab = .home
   @State private var shouldPushCreateFlow = false
   @State private var diaryCreationInitialDate: String?
@@ -23,11 +24,11 @@ struct GammyAppChrome<Content: View>: View {
       Group {
         if let activePair = root.activePair, activePair.pairSetupComplete {
           TabView(selection: $selectedTab) {
-            Tab(String(localized: "Home"), systemImage: "house.fill", value: .home) {
+            Tab(localization.string("Home"), systemImage: "house.fill", value: .home) {
               DashboardHomeView()
             }
 
-            Tab(String(localized: "Deer Diary"), systemImage: "book.pages", value: .diary) {
+            Tab(localization.string("Diary"), systemImage: "book.pages", value: .diary) {
               content()
             }
 
@@ -85,7 +86,7 @@ struct GammyAppChrome<Content: View>: View {
             )
           }
           .buttonStyle(.plain)
-          .accessibilityLabel(String(localized: "Account"))
+          .accessibilityLabel(localization.string("Account"))
         }
       }
       .tint(GammyTheme.primary)

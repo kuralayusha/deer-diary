@@ -46,10 +46,12 @@ private struct PairSetupLobbyView: View {
   let activePair: MeResponse.ActivePairDTO
   var onOwnerContinue: () -> Void
 
+  @EnvironmentObject private var localization: AppLocalization
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
-        Text(String(localized: "You’re paired"))
+        Text(localization.string("You’re paired"))
           .font(GammyTheme.Typography.title)
 
         Text(pairNamesLine)
@@ -66,22 +68,22 @@ private struct PairSetupLobbyView: View {
       .padding(.bottom, GammyTheme.Spacing.xxl)
     }
     .gammyGlassBackground()
-    .navigationTitle(String(localized: "Pair setup"))
+    .navigationTitle(localization.string("Pair setup"))
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       Group {
         if activePair.isOwner {
           VStack(spacing: GammyTheme.Spacing.sm) {
-            Text(String(localized: "You are paired. Let’s start your diary together."))
+            Text(localization.string("You are paired. Let’s start your diary together."))
               .font(GammyTheme.Typography.footnote)
               .foregroundStyle(GammyTheme.onSurfaceSecondary)
               .frame(maxWidth: .infinity, alignment: .leading)
-            Button(String(localized: "Let’s get started")) {
+            Button(localization.string("Let’s get started")) {
               GammyFeedback.stepChanged()
               onOwnerContinue()
             }
             .buttonStyle(GammyPrimaryButtonStyle())
-            .accessibilityHint(String(localized: "Starts setup steps"))
+            .accessibilityHint(localization.string("Starts setup steps"))
           }
           .padding(.horizontal, GammyTheme.Spacing.xl)
           .padding(.top, GammyTheme.Spacing.md)
@@ -99,9 +101,9 @@ private struct PairSetupLobbyView: View {
 
   private var lobbyMessage: String {
     if activePair.isOwner {
-      return String(localized: "Finish one quick setup step so your shared diary can start.")
+      return localization.string("Finish one quick setup step so your shared diary can start.")
     }
-    return String(localized: "Your partner is finishing setup. This screen refreshes automatically.")
+    return localization.string("Your partner is finishing setup. This screen refreshes automatically.")
   }
 }
 
@@ -125,6 +127,7 @@ private struct OwnerPairSetupWizardView: View {
   @State private var isBusy = false
   @State private var errorMessage: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @EnvironmentObject private var localization: AppLocalization
 
   private let totalSteps = 1
 
@@ -153,7 +156,7 @@ private struct OwnerPairSetupWizardView: View {
 
   private var ownerPrimaryAccessibilityHint: String? {
     if ownerPrimaryDisabled {
-      return String(localized: "Device timezone is required to finish setup.")
+      return localization.string("Device timezone is required to finish setup.")
     }
     return nil
   }
@@ -162,9 +165,9 @@ private struct OwnerPairSetupWizardView: View {
     GammySteppedFlowChrome(
       currentStepOneBased: step + 1,
       totalSteps: totalSteps,
-      progressAccessibilityLabel: String(localized: "Pair setup progress"),
+      progressAccessibilityLabel: localization.string("Pair setup progress"),
       content: { stepScrollContent },
-      primaryButtonTitle: step < totalSteps - 1 ? String(localized: "Continue") : String(localized: "Finish"),
+      primaryButtonTitle: step < totalSteps - 1 ? localization.string("Continue") : localization.string("Finish"),
       isPrimaryDisabled: ownerPrimaryDisabled,
       isPrimaryLoading: isBusy,
       onPrimaryTap: {
@@ -194,9 +197,9 @@ private struct OwnerPairSetupWizardView: View {
   private var navigationTitleForStep: String {
     switch step {
     case 0:
-      return String(localized: "Relationship")
+      return localization.string("Relationship")
     default:
-      return String(localized: "Relationship")
+      return localization.string("Relationship")
     }
   }
 
@@ -229,13 +232,13 @@ private struct OwnerPairSetupWizardView: View {
 
   private var relationshipStartStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "When did you start dating?"))
+      Text(localization.string("When did you start dating?"))
         .font(GammyTheme.Typography.flowStepTitle)
         .foregroundStyle(GammyTheme.onSurface)
 
       Text(
-        String(
-          localized: "Pick the day your relationship began. You can fine-tune details later in settings."
+        localization.string(
+          "Pick the day your relationship began. You can fine-tune details later in settings."
         )
       )
       .font(GammyTheme.Typography.flowSupporting)
@@ -243,13 +246,13 @@ private struct OwnerPairSetupWizardView: View {
       .fixedSize(horizontal: false, vertical: true)
 
       DatePicker(
-        String(localized: "Relationship start"),
+        localization.string("Relationship start"),
         selection: $relationshipStart,
         displayedComponents: .date
       )
       .labelsHidden()
       .datePickerStyle(.graphical)
-      .accessibilityLabel(String(localized: "Relationship start date"))
+      .accessibilityLabel(localization.string("Relationship start date"))
     }
   }
 

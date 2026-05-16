@@ -13,6 +13,8 @@ struct GammyDiaryApp: App {
         .environmentObject(rootFlowViewModel)
         .environmentObject(appLocalization)
         .environment(\.locale, appLocalization.locale)
+        // Şimdilik: gizlilik kalkanı + ekran görüntüsü koruması kapalı (`PrivacyShieldOverlay.swift` içindeki `#if false` ile birlikte açılabilir).
+        // .gammyPrivacyShield()
         .onOpenURL { url in
           if InviteURLRouter.isOAuthCallback(url) {
             authViewModel.handleRedirect(url)

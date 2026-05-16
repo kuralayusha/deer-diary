@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AuthView: View {
   @EnvironmentObject private var auth: AuthViewModel
+  @EnvironmentObject private var localization: AppLocalization
 
   @State private var appleRawNonce: String?
 
@@ -21,11 +22,11 @@ struct AuthView: View {
             )
           )
 
-        Text(String(localized: "Deer Diary"))
+        Text(localization.string("Deer Diary"))
           .font(GammyTheme.Typography.hero)
           .foregroundStyle(GammyTheme.onSurface)
 
-        Text(String(localized: "A calm daily diary for two."))
+        Text(localization.string("A calm daily diary for two."))
           .font(GammyTheme.Typography.flowSupporting)
           .foregroundStyle(GammyTheme.onSurfaceSecondary)
           .multilineTextAlignment(.center)
@@ -48,7 +49,7 @@ struct AuthView: View {
         Button(action: { Task { await auth.signInWithGoogle() } }) {
           HStack(spacing: GammyTheme.Spacing.sm) {
             Image(systemName: "g.circle.fill")
-            Text(String(localized: "Continue with Google"))
+            Text(localization.string("Continue with Google"))
               .font(.body.weight(.semibold))
           }
         }
@@ -72,7 +73,7 @@ struct AuthView: View {
       .gammyCard()
       .padding(.horizontal, GammyTheme.Spacing.xl)
 
-      Text(String(localized: "Email sign-in is no longer available. Use Apple or Google to continue."))
+      Text(localization.string("Email sign-in is no longer available. Use Apple or Google to continue."))
         .font(GammyTheme.Typography.footnote)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
         .multilineTextAlignment(.center)
@@ -83,22 +84,22 @@ struct AuthView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .gammyGlassBackground()
     .alert(
-      String(localized: "Please sign in again"),
+      localization.string("Please sign in again"),
       isPresented: Binding(
         get: { auth.showReloginRequiredModal },
         set: { auth.showReloginRequiredModal = $0 }
       )
     ) {
-      Button(String(localized: "OK")) {
+      Button(localization.string("OK")) {
         auth.acknowledgeReloginRequiredModal()
       }
     } message: {
-      Text(String(localized: "There was an error. Please sign in again."))
+      Text(localization.string("There was an error. Please sign in again."))
     }
   }
 
   private func handleAppleResult(_ result: Result<ASAuthorization, Error>) {
-    Task {
+    Task { @MainActor in
       switch result {
       case let .failure(err):
         auth.errorMessage = err.localizedDescription
@@ -108,11 +109,11 @@ struct AuthView: View {
         guard let tokenData = credential.identityToken,
           let idToken = String(data: tokenData, encoding: .utf8)
         else {
-          auth.errorMessage = String(localized: "Missing Apple identity token")
+          auth.errorMessage = localization.string("Missing Apple identity token")
           return
         }
         guard let raw = appleRawNonce else {
-          auth.errorMessage = String(localized: "Missing Apple nonce state")
+          auth.errorMessage = localization.string("Missing Apple nonce state")
           return
         }
         await auth.signInWithApple(
@@ -128,4 +129,5 @@ struct AuthView: View {
 #Preview {
   AuthView()
     .environmentObject(AuthViewModel())
+    .environmentObject(AppLocalization())
 }

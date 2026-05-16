@@ -93,6 +93,11 @@ struct DiaryEntryDTO: Decodable {
   let journalLowlight: String?
   let journalDaily: String?
   let spotifyTrackUrl: String?
+  let spotifyTrack: APIClient.SpotifyTrackSearchResult?
+  let spotifyTrackTitle: String?
+  let spotifyTrackArtist: String?
+  let spotifyTrackAlbumName: String?
+  let spotifyTrackArtworkUrl: String?
   let submittedAt: String
   let createdAt: String
   let updatedAt: String
@@ -116,6 +121,7 @@ struct DiaryEntryDetailResponse: Decodable {
   let partnerUserId: UUID
   let viewerDisplayName: String?
   let partnerDisplayName: String?
+  let spotifyPlaylistId: String?
   let viewerEntry: DiaryEntryDTO?
   let partnerEntry: DiaryEntryDTO?
 }
@@ -309,6 +315,16 @@ enum APIClient {
     return try jsonDecoder.decode(DiaryTimelineResponse.self, from: data)
   }
 
+  static func fetchDashboard(session: Session, pairId: UUID) async throws -> PairDashboardSnapshot {
+    let data = try await request(
+      path: "/api/pairs/\(pairId.uuidString.lowercased())/dashboard",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(PairDashboardSnapshot.self, from: data)
+  }
+
   static func getDiaryEntries(
     session: Session,
     pairId: UUID,
@@ -470,6 +486,10 @@ enum APIClient {
     let tracks: [SpotifyTrackSearchResult]
   }
 
+  private struct SpotifyTrackResponse: Decodable {
+    let track: SpotifyTrackSearchResult
+  }
+
   static func searchSpotifyTracks(session: Session, query: String) async throws -> [SpotifyTrackSearchResult] {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.count >= 3 else { return [] }
@@ -481,6 +501,49 @@ enum APIClient {
       body: nil
     )
     return try jsonDecoder.decode(SpotifySearchTracksResponse.self, from: data).tracks
+  }
+
+  static func getSpotifyTrack(session: Session, uri: String) async throws -> SpotifyTrackSearchResult {
+    let trimmed = uri.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { throw APIClientError.invalidURL }
+    let queryName: String
+    let queryValue: String
+    if let id = spotifyTrackId(from: trimmed) {
+      queryName = "id"
+      queryValue = id
+    } else {
+      queryName = "uri"
+      queryValue = trimmed
+    }
+    let encoded = queryValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? queryValue
+    let data = try await request(
+      path: "/api/spotify/track?\(queryName)=\(encoded)",
+      method: "GET",
+      session: session,
+      body: nil
+    )
+    return try jsonDecoder.decode(SpotifyTrackResponse.self, from: data).track
+  }
+
+  private static func spotifyTrackId(from value: String) -> String? {
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil {
+      return trimmed
+    }
+    if trimmed.hasPrefix("spotify:track:") {
+      let id = String(trimmed.dropFirst("spotify:track:".count))
+      return id.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil ? id : nil
+    }
+    guard
+      let url = URL(string: trimmed),
+      url.host?.contains("open.spotify.com") == true
+    else { return nil }
+    let components = url.pathComponents
+    guard let trackIndex = components.firstIndex(of: "track"), components.indices.contains(trackIndex + 1) else {
+      return nil
+    }
+    let id = components[trackIndex + 1]
+    return id.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil ? id : nil
   }
 
   static func signDiaryUpload(
@@ -629,6 +692,10 @@ enum APIClient {
     let journalLowlight: String?
     let journalDaily: String?
     let spotifyTrackUrl: String?
+    let spotifyTrackTitle: String?
+    let spotifyTrackArtist: String?
+    let spotifyTrackAlbumName: String?
+    let spotifyTrackArtworkUrl: String?
   }
 
   private struct DiaryUploadSignBody: Encodable {

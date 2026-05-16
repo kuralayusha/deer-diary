@@ -117,34 +117,26 @@ private enum DiaryDraftStore {
 
 @MainActor
 private final class DiaryCreationViewModel: ObservableObject {
+  static let diaryStepCount = 7
+
   @Published var draft = DiaryEntryDraft()
   @Published var currentStepIndex = 0
   @Published var isBusy = false
   @Published var errorMessage: String?
 
-  let steps: [String] = [
-    String(localized: "How was your mood?"),
-    String(localized: "Your diary"),
-    String(localized: "Daily photo"),
-    String(localized: "Food photo"),
-    String(localized: "Outfit photo"),
-    String(localized: "Daily song"),
-    String(localized: "Review"),
-  ]
-
-  var isLastStep: Bool { currentStepIndex == steps.count - 1 }
+  var isLastStep: Bool { currentStepIndex == Self.diaryStepCount - 1 }
   var hasSelectedSong: Bool { draft.spotifyTrackUri != nil }
 
-  func validateCurrentStep() -> Bool {
+  func validateCurrentStep(localization: AppLocalization) -> Bool {
     if currentStepIndex == 1 {
       let normalized = DiaryJournalRules.normalizeNewlines(draft.journalDaily)
       let trimmedCount = normalized.trimmingCharacters(in: .whitespacesAndNewlines).count
       if trimmedCount < DiaryJournalRules.minChars {
-        errorMessage = String(localized: "Please write at least 50 characters for your diary.")
+        errorMessage = localization.string("Please write at least 50 characters for your diary.")
         return false
       }
       if normalized.count > DiaryJournalRules.maxChars {
-        errorMessage = String(localized: "Diary entry must be at most 50,000 characters.")
+        errorMessage = localization.string("Diary entry must be at most 50,000 characters.")
         return false
       }
     }
@@ -174,6 +166,19 @@ struct DiaryCreationFlowView: View {
   @FocusState private var focusedField: FocusField?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @EnvironmentObject private var localization: AppLocalization
+
+  private var diaryStepTitles: [String] {
+    [
+      localization.string("How was your mood?"),
+      localization.string("Your diary"),
+      localization.string("Daily photo"),
+      localization.string("Food photo"),
+      localization.string("Outfit photo"),
+      localization.string("Daily song"),
+      localization.string("Review"),
+    ]
+  }
 
   private let maxUploadPayloadBytes = 4_000_000
   private let preferredUploadBytes = 2_800_000
@@ -258,23 +263,23 @@ struct DiaryCreationFlowView: View {
   }
 
   private var diaryPrimaryTitle: String {
-    if vm.isLastStep { return String(localized: "Done") }
-    if isDailySongStep && !vm.hasSelectedSong { return String(localized: "Skip") }
-    if primaryUsesMutedStyle { return String(localized: "Skip") }
-    return String(localized: "Continue")
+    if vm.isLastStep { return localization.string("Done") }
+    if isDailySongStep && !vm.hasSelectedSong { return localization.string("Skip") }
+    if primaryUsesMutedStyle { return localization.string("Skip") }
+    return localization.string("Continue")
   }
 
   private var primaryAccessibilityHint: String? {
     if primaryDisabled {
       if vm.currentStepIndex == 1 {
-        return String(localized: "Write between 50 and 50,000 characters for your diary to continue.")
+        return localization.string("Write between 50 and 50,000 characters for your diary to continue.")
       }
       if isDailySongStep {
-        return String(localized: "Choose a song or clear the search to skip.")
+        return localization.string("Choose a song or clear the search to skip.")
       }
     }
     if primaryUsesMutedStyle {
-      return String(localized: "Skips adding photos for this step.")
+      return localization.string("Skips adding photos for this step.")
     }
     return nil
   }
@@ -282,14 +287,14 @@ struct DiaryCreationFlowView: View {
   /// Nav bar: `Create Diary` + seçilen günün tarihi (menüden gelen `initialEntryDate` veya bugün).
   private var createDiaryNavigationTitle: String {
     let dayMonth = formattedDayMonth(for: vm.draft.entryDate)
-    return String(localized: "Create Diary — \(dayMonth)", comment: "Title with entry date, e.g. Create Diary — 09 May")
+    return String(format: localization.string("Create Diary — %@"), dayMonth)
   }
 
   var body: some View {
     GammySteppedFlowChrome(
       currentStepOneBased: vm.currentStepIndex + 1,
-      totalSteps: vm.steps.count,
-      progressAccessibilityLabel: String(localized: "Diary creation progress"),
+      totalSteps: diaryStepTitles.count,
+      progressAccessibilityLabel: localization.string("Diary creation progress"),
       content: { scrollContent },
       primaryButtonTitle: diaryPrimaryTitle,
       isPrimaryDisabled: primaryDisabled,
@@ -314,7 +319,7 @@ struct DiaryCreationFlowView: View {
             .ignoresSafeArea()
           VStack(spacing: GammyTheme.Spacing.md) {
             ProgressView()
-            Text(String(localized: "Saving your diary…"))
+            Text(localization.string("Saving your diary…"))
               .font(GammyTheme.Typography.bodyStrong)
               .foregroundStyle(GammyTheme.onSurface)
           }
@@ -360,7 +365,7 @@ struct DiaryCreationFlowView: View {
 
   private var scrollContent: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
-      Text(vm.steps[vm.currentStepIndex])
+      Text(diaryStepTitles[vm.currentStepIndex])
         .font(GammyTheme.Typography.flowStepTitle)
         .foregroundStyle(GammyTheme.onSurface)
         .id(vm.currentStepIndex)
@@ -380,19 +385,19 @@ struct DiaryCreationFlowView: View {
   private func stepSubtitle(for index: Int) -> String {
     switch index {
     case 0:
-      return String(localized: "Adjust stress, happiness, and energy. 5 is neutral.")
+      return localization.string("Adjust stress, happiness, and energy. 5 is neutral.")
     case 1:
-      return String(localized: "Required — at least 50 characters, at most 50,000. Leading or trailing spaces don’t count.")
+      return localization.string("Required — at least 50 characters, at most 50,000. Leading or trailing spaces don’t count.")
     case 2:
-      return String(localized: "Add daily photos if you’d like, or tap Skip below to continue.")
+      return localization.string("Add daily photos if you’d like, or tap Skip below to continue.")
     case 3:
-      return String(localized: "Add a food photo if you’d like, or tap Skip below to continue.")
+      return localization.string("Add a food photo if you’d like, or tap Skip below to continue.")
     case 4:
-      return String(localized: "Add an outfit snap if you’d like, or tap Skip below to continue.")
+      return localization.string("Add an outfit snap if you’d like, or tap Skip below to continue.")
     case 5:
-      return String(localized: "Search Spotify (3+ characters), pick a track, or skip.")
+      return localization.string("Search Spotify (3+ characters), pick a track, or skip.")
     default:
-      return String(localized: "Preview how this entry will look, then save it.")
+      return localization.string("Preview how this entry will look, then save it.")
     }
   }
 
@@ -408,7 +413,7 @@ struct DiaryCreationFlowView: View {
 
     let out = DateFormatter()
     out.calendar = Calendar(identifier: .gregorian)
-    out.locale = .current
+    out.locale = localization.locale
     out.timeZone = tz
     out.setLocalizedDateFormatFromTemplate("ddMMMM")
     return out.string(from: date)
@@ -511,7 +516,7 @@ struct DiaryCreationFlowView: View {
   private func appendCameraImage(_ image: UIImage, kind: DiaryPhotoKind) {
     vm.errorMessage = nil
     guard let data = image.jpegData(compressionQuality: 0.92) else {
-      vm.errorMessage = String(localized: "Could not use this photo.")
+      vm.errorMessage = localization.string("Could not use this photo.")
       return
     }
     let item = DiarySelectedImage(
@@ -531,24 +536,24 @@ struct DiaryCreationFlowView: View {
   private var moodStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
       moodAxisSlider(
-        leftLabel: String(localized: "Stressed"),
-        rightLabel: String(localized: "Relaxed"),
+        leftLabel: localization.string("Stressed"),
+        rightLabel: localization.string("Relaxed"),
         value: $moodSliderStressedRelaxed,
-        accessibilityLabel: String(localized: "Stressed to relaxed"),
+        accessibilityLabel: localization.string("Stressed to relaxed"),
         onEditingEnded: { vm.draft.moodStressedRelaxed = Int(moodSliderStressedRelaxed.rounded()) }
       )
       moodAxisSlider(
-        leftLabel: String(localized: "Sad"),
-        rightLabel: String(localized: "Happy"),
+        leftLabel: localization.string("Sad"),
+        rightLabel: localization.string("Happy"),
         value: $moodSliderSadHappy,
-        accessibilityLabel: String(localized: "Sad to happy"),
+        accessibilityLabel: localization.string("Sad to happy"),
         onEditingEnded: { vm.draft.moodSadHappy = Int(moodSliderSadHappy.rounded()) }
       )
       moodAxisSlider(
-        leftLabel: String(localized: "Tired"),
-        rightLabel: String(localized: "Energetic"),
+        leftLabel: localization.string("Tired"),
+        rightLabel: localization.string("Energetic"),
         value: $moodSliderTiredEnergetic,
-        accessibilityLabel: String(localized: "Tired to energetic"),
+        accessibilityLabel: localization.string("Tired to energetic"),
         onEditingEnded: { vm.draft.moodTiredEnergetic = Int(moodSliderTiredEnergetic.rounded()) }
       )
     }
@@ -593,7 +598,7 @@ struct DiaryCreationFlowView: View {
 
   private var highlightStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-      TextField(String(localized: "Best moment of the day"), text: $vm.draft.journalHighlight, axis: .vertical)
+      TextField(localization.string("Best moment of the day"), text: $vm.draft.journalHighlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
         .focused($focusedField, equals: .highlight)
@@ -603,7 +608,7 @@ struct DiaryCreationFlowView: View {
 
   private var lowlightStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
-      TextField(String(localized: "Hardest moment of the day"), text: $vm.draft.journalLowlight, axis: .vertical)
+      TextField(localization.string("Hardest moment of the day"), text: $vm.draft.journalLowlight, axis: .vertical)
         .lineLimit(3 ... 6)
         .gammyInputField()
         .focused($focusedField, equals: .lowlight)
@@ -622,7 +627,7 @@ struct DiaryCreationFlowView: View {
   private var journalDailyStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.sm) {
       TextField(
-        String(localized: "Write anything about your day…"),
+        localization.string("Write anything about your day…"),
         text: journalDailyBinding,
         axis: .vertical
       )
@@ -642,7 +647,7 @@ struct DiaryCreationFlowView: View {
       }
 
       if trimmedJournalDailyCount > 0, trimmedJournalDailyCount < DiaryJournalRules.minChars {
-        Text(String(localized: "Keep typing — at least 50 characters required."))
+        Text(localization.string("Keep typing — at least 50 characters required."))
           .font(GammyTheme.Typography.footnote)
           .foregroundStyle(GammyTheme.error)
       }
@@ -685,10 +690,10 @@ struct DiaryCreationFlowView: View {
               .font(.title2)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel(String(localized: "Remove song"))
+          .accessibilityLabel(localization.string("Remove song"))
         }
       } else {
-        TextField(String(localized: "Search artist or song…"), text: $spotifySearchQuery)
+        TextField(localization.string("Search artist or song…"), text: $spotifySearchQuery)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .gammyInputField()
@@ -727,7 +732,7 @@ struct DiaryCreationFlowView: View {
 
         let trimmedQuery = spotifySearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedQuery.isEmpty, trimmedQuery.count < 3 {
-          Text(String(localized: "Enter at least 3 characters."))
+          Text(localization.string("Enter at least 3 characters."))
             .font(GammyTheme.Typography.footnote)
             .foregroundStyle(GammyTheme.onSurfaceSecondary)
         }
@@ -817,16 +822,16 @@ struct DiaryCreationFlowView: View {
 
   private var diaryOverviewStep: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(String(localized: "Preview"))
+      Text(localization.string("Preview"))
         .font(GammyTheme.Typography.flowCardTitle)
         .foregroundStyle(GammyTheme.onSurface)
 
       VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
         moodPreviewBars
-        previewPhotos(title: String(localized: "Daily"), images: vm.draft.dailyPhotos)
-        previewPhotos(title: String(localized: "Food"), images: vm.draft.foodPhotos)
-        previewPhotos(title: String(localized: "Outfit"), images: vm.draft.outfitPhotos)
-        textBlockPreview(title: String(localized: "Diary"), text: normalizedJournalDaily)
+        previewPhotos(title: localization.string("Daily"), images: vm.draft.dailyPhotos)
+        previewPhotos(title: localization.string("Food"), images: vm.draft.foodPhotos)
+        previewPhotos(title: localization.string("Outfit"), images: vm.draft.outfitPhotos)
+        textBlockPreview(title: localization.string("Diary"), text: normalizedJournalDaily)
         selectedSongPreview
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -836,9 +841,9 @@ struct DiaryCreationFlowView: View {
 
   private var moodPreviewBars: some View {
     VStack(spacing: GammyTheme.Spacing.sm) {
-      moodPreviewBar(label: String(localized: "Stressed–Relaxed"), value: vm.draft.moodStressedRelaxed)
-      moodPreviewBar(label: String(localized: "Sad–Happy"), value: vm.draft.moodSadHappy)
-      moodPreviewBar(label: String(localized: "Tired–Energetic"), value: vm.draft.moodTiredEnergetic)
+      moodPreviewBar(label: localization.string("Stressed–Relaxed"), value: vm.draft.moodStressedRelaxed)
+      moodPreviewBar(label: localization.string("Sad–Happy"), value: vm.draft.moodSadHappy)
+      moodPreviewBar(label: localization.string("Tired–Energetic"), value: vm.draft.moodTiredEnergetic)
     }
   }
 
@@ -980,7 +985,7 @@ struct DiaryCreationFlowView: View {
       vm.draft.moodTiredEnergetic = Int(moodSliderTiredEnergetic.rounded())
       persistLocalDraft()
     }
-    guard vm.validateCurrentStep() else { return }
+    guard vm.validateCurrentStep(localization: localization) else { return }
     if vm.isLastStep {
       await submit()
       return
@@ -1090,7 +1095,11 @@ struct DiaryCreationFlowView: View {
         journalHighlight: nil,
         journalLowlight: nil,
         journalDaily: DiaryJournalRules.normalizeNewlines(vm.draft.journalDaily).nilIfBlank,
-        spotifyTrackUrl: vm.draft.spotifyTrackUri
+        spotifyTrackUrl: vm.draft.spotifyTrackUri,
+        spotifyTrackTitle: vm.draft.spotifyTrackTitle,
+        spotifyTrackArtist: vm.draft.spotifyArtistLine,
+        spotifyTrackAlbumName: vm.draft.spotifyAlbumName,
+        spotifyTrackArtworkUrl: vm.draft.spotifyArtworkUrlString
       )
 
       let todayEntries = try await APIClient.getDiaryEntries(
@@ -1182,6 +1191,8 @@ struct DiaryCreationFlowView: View {
 // MARK: - Photo source (library vs camera)
 
 private struct DiaryPhotoSourceSection: View {
+  @EnvironmentObject private var localization: AppLocalization
+
   @Binding var pickerSelection: [PhotosPickerItem]
   let images: [DiarySelectedImage]
   let onCameraImage: (UIImage) -> Void
@@ -1200,12 +1211,12 @@ private struct DiaryPhotoSourceSection: View {
       Button {
         showSourceDialog = true
       } label: {
-        Label(String(localized: "Choose photo"), systemImage: "photo.on.rectangle.angled")
+        Label(localization.string("Choose photo"), systemImage: "photo.on.rectangle.angled")
       }
       .buttonStyle(GammySecondaryButtonStyle())
 
       if images.isEmpty {
-        Text(String(localized: "No photo selected yet."))
+        Text(localization.string("No photo selected yet."))
           .font(GammyTheme.Typography.footnote)
           .foregroundStyle(GammyTheme.onSurfaceSecondary)
       } else {
@@ -1229,8 +1240,8 @@ private struct DiaryPhotoSourceSection: View {
                 }
               }
               .buttonStyle(.plain)
-              .accessibilityLabel(String(localized: "Remove photo"))
-              .accessibilityHint(String(localized: "Tap the photo to remove it from this diary entry."))
+              .accessibilityLabel(localization.string("Remove photo"))
+              .accessibilityHint(localization.string("Tap the photo to remove it from this diary entry."))
             }
           }
           .padding(.vertical, GammyTheme.Spacing.xs)
@@ -1244,19 +1255,19 @@ private struct DiaryPhotoSourceSection: View {
       matching: .images
     )
     .confirmationDialog(
-      String(localized: "Add a photo"),
+      localization.string("Add a photo"),
       isPresented: $showSourceDialog,
       titleVisibility: .visible
     ) {
-      Button(String(localized: "Photo Library")) {
+      Button(localization.string("Photo Library")) {
         showLibraryPicker = true
       }
-      Button(String(localized: "Take Photo")) {
+      Button(localization.string("Take Photo")) {
         Task { await requestCameraAccessAndCapture() }
       }
-      Button(String(localized: "Cancel"), role: .cancel) {}
+      Button(localization.string("Cancel"), role: .cancel) {}
     } message: {
-      Text(String(localized: "Choose whether to pick from your library or use the camera."))
+      Text(localization.string("Choose whether to pick from your library or use the camera."))
     }
     .fullScreenCover(isPresented: $showCameraCapture) {
       ZStack {
@@ -1271,39 +1282,39 @@ private struct DiaryPhotoSourceSection: View {
       onCameraImage(new)
       cameraCapturedUIImage = nil
     }
-    .alert(String(localized: "Camera access"), isPresented: $showCameraAccessDenied) {
-      Button(String(localized: "Open Settings")) {
+    .alert(localization.string("Camera access"), isPresented: $showCameraAccessDenied) {
+      Button(localization.string("Open Settings")) {
         if let url = URL(string: UIApplication.openSettingsURLString) {
           UIApplication.shared.open(url)
         }
       }
-      Button(String(localized: "Cancel"), role: .cancel) {}
+      Button(localization.string("Cancel"), role: .cancel) {}
     } message: {
-      Text(String(localized: "Allow camera access in Settings to take photos for your diary."))
+      Text(localization.string("Allow camera access in Settings to take photos for your diary."))
     }
-    .alert(String(localized: "Camera unavailable"), isPresented: $showCameraUnavailable) {
-      Button(String(localized: "OK"), role: .cancel) {}
+    .alert(localization.string("Camera unavailable"), isPresented: $showCameraUnavailable) {
+      Button(localization.string("OK"), role: .cancel) {}
     } message: {
-      Text(String(localized: "Camera isn’t available on this device."))
+      Text(localization.string("Camera isn’t available on this device."))
     }
     .alert(
-      String(localized: "Remove photo?"),
+      localization.string("Remove photo?"),
       isPresented: Binding(
         get: { pendingRemovalPhotoId != nil },
         set: { if !$0 { pendingRemovalPhotoId = nil } }
       )
     ) {
-      Button(String(localized: "Cancel"), role: .cancel) {
+      Button(localization.string("Cancel"), role: .cancel) {
         pendingRemovalPhotoId = nil
       }
-      Button(String(localized: "Delete"), role: .destructive) {
+      Button(localization.string("Delete"), role: .destructive) {
         if let id = pendingRemovalPhotoId {
           onRemove(id)
         }
         pendingRemovalPhotoId = nil
       }
     } message: {
-      Text(String(localized: "Are you sure you want to remove this selection?"))
+      Text(localization.string("Are you sure you want to remove this selection?"))
     }
   }
 

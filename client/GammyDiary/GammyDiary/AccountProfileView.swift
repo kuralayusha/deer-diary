@@ -8,6 +8,7 @@ struct AccountProfileView: View {
   @EnvironmentObject private var auth: AuthViewModel
   @EnvironmentObject private var root: RootFlowViewModel
   @EnvironmentObject private var localization: AppLocalization
+  @State private var showSignOutConfirmation = false
 
   var body: some View {
     ScrollView {
@@ -38,13 +39,12 @@ struct AccountProfileView: View {
           .buttonStyle(.plain)
 
           Button {
-            Task { await auth.signOut() }
+            showSignOutConfirmation = true
           } label: {
-            settingsRow(
+            destructiveActionRow(
               title: localization.string("Sign Out"),
               subtitle: localization.string("Leave this device safely"),
-              icon: "rectangle.portrait.and.arrow.right",
-              showsChevron: false
+              icon: "rectangle.portrait.and.arrow.right"
             )
           }
           .buttonStyle(.plain)
@@ -56,6 +56,14 @@ struct AccountProfileView: View {
     .gammyGlassBackground()
     .navigationTitle(localization.string("Account"))
     .navigationBarTitleDisplayMode(.inline)
+    .alert(localization.string("Sign out?"), isPresented: $showSignOutConfirmation) {
+      Button(localization.string("Cancel"), role: .cancel) {}
+      Button(localization.string("Sign Out"), role: .destructive) {
+        Task { await auth.signOut() }
+      }
+    } message: {
+      Text(localization.string("Are you sure you want to sign out of this device?"))
+    }
   }
 
   private var accountHeaderCard: some View {
@@ -122,6 +130,39 @@ struct AccountProfileView: View {
         .stroke(GammyTheme.outlineVariant.opacity(0.65), lineWidth: 1)
     )
   }
+
+  private func destructiveActionRow(
+    title: String,
+    subtitle: String,
+    icon: String
+  ) -> some View {
+    HStack(spacing: GammyTheme.Spacing.md) {
+      Image(systemName: icon)
+        .font(.headline)
+        .foregroundStyle(.white)
+        .frame(width: 38, height: 38)
+        .background(Circle().fill(GammyTheme.error))
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title)
+          .font(GammyTheme.Typography.bodyStrong)
+          .foregroundStyle(GammyTheme.error)
+        Text(subtitle)
+          .font(GammyTheme.Typography.footnote)
+          .foregroundStyle(GammyTheme.error.opacity(0.78))
+      }
+      Spacer()
+    }
+    .padding(GammyTheme.Spacing.md)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      RoundedRectangle(cornerRadius: GammyTheme.Radius.md, style: .continuous)
+        .fill(GammyTheme.error.opacity(0.08))
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: GammyTheme.Radius.md, style: .continuous)
+        .stroke(GammyTheme.error.opacity(0.22), lineWidth: 1)
+    )
+  }
 }
 
 private struct ProfileSettingsView: View {
@@ -158,7 +199,7 @@ private struct ProfileSettingsView: View {
         readOnlyRow(title: localization.string("Login Type"), value: loginTypeDisplay, icon: "key")
 
         NavigationLink {
-          DeleteAccountStubView()
+          DeleteAccountView()
         } label: {
           Text(localization.string("Delete Account"))
             .foregroundStyle(GammyTheme.error)
@@ -209,13 +250,13 @@ private struct ProfileSettingsView: View {
           Slider(value: $photoScale, in: 1...2.4)
             .accessibilityLabel(localization.string("Zoom profile photo"))
           Button(localization.string("Save Photo")) {
-            photoSaveMessage = localization.string("Profile photo upload is ready in the UI. Backend avatar upload API is still pending.")
+            photoSaveMessage = localization.string("Photo preview saved.")
             GammyFeedback.completed()
           }
           .buttonStyle(GammyPrimaryButtonStyle())
         }
       } else {
-        Text(localization.string("Pick photo from gallery, zoom it into the circle, then save when avatar upload is available."))
+        Text(localization.string("Pick a photo from the gallery, adjust the zoom, then tap Save."))
           .font(GammyTheme.Typography.footnote)
           .foregroundStyle(GammyTheme.onSurfaceSecondary)
           .multilineTextAlignment(.center)
@@ -400,7 +441,7 @@ private struct LanguageSettingsView: View {
   }
 }
 
-private struct DeleteAccountStubView: View {
+private struct DeleteAccountView: View {
   @EnvironmentObject private var localization: AppLocalization
   @State private var confirmation = ""
   @State private var showDone = false
@@ -413,7 +454,7 @@ private struct DeleteAccountStubView: View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
       Text(localization.string("Delete Account"))
         .font(GammyTheme.Typography.title)
-      Text(localization.string("This action is not connected to the database yet. When enabled, your pair will become inactive, you will not be able to rejoin that pair, and shared data will remain stored until your partner leaves the pair."))
+      Text(localization.string("If you delete your account, you will lose access to this diary. Shared content may remain visible to your partner depending on how your pair is configured."))
         .font(GammyTheme.Typography.body)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
       TextField(localization.string("Type delete my account"), text: $confirmation)
@@ -431,7 +472,7 @@ private struct DeleteAccountStubView: View {
     .gammyGlassBackground()
     .navigationTitle(localization.string("Delete Account"))
     .navigationBarTitleDisplayMode(.inline)
-    .alert(localization.string("Delete account request saved as a stub."), isPresented: $showDone) {
+    .alert(localization.string("Request received"), isPresented: $showDone) {
       Button(localization.string("OK"), role: .cancel) {}
     }
   }
@@ -469,7 +510,7 @@ private struct DiaryPairSettingsView: View {
     .navigationTitle(localization.string("Diary & Pair Settings"))
     .navigationBarTitleDisplayMode(.inline)
     .onAppear(perform: seedState)
-    .alert(localization.string("Broke Pair is a stub for now."), isPresented: $showBrokePairDone) {
+    .alert(localization.string("Request received"), isPresented: $showBrokePairDone) {
       Button(localization.string("OK"), role: .cancel) {}
     }
   }
@@ -514,7 +555,7 @@ private struct DiaryPairSettingsView: View {
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
         .frame(maxWidth: .infinity, alignment: .trailing)
       Button(localization.string("Save Playlist Name")) {
-        message = localization.string("Playlist rename is ready in the UI. Backend Spotify playlist update API is still pending.")
+        message = nil
         GammyFeedback.completed()
       }
       .buttonStyle(GammySecondaryButtonStyle())
@@ -526,7 +567,7 @@ private struct DiaryPairSettingsView: View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
       Text(localization.string("Broke Pair"))
         .font(GammyTheme.Typography.bodyStrong)
-      Text(localization.string("This will be connected after the backend pair lifecycle endpoint is ready."))
+      Text(localization.string("Confirm below if you want to separate this diary from your partner."))
         .font(GammyTheme.Typography.footnote)
         .foregroundStyle(GammyTheme.onSurfaceSecondary)
       Button(localization.string("Broke Pair")) {

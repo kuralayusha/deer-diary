@@ -27,6 +27,9 @@
         }
       }
     },
+    "%lld" : {
+
+    },
     "%lld / %lld · min %lld" : {
       "localizations" : {
         "en" : {
@@ -209,6 +212,25 @@
     "Are you sure you want to remove this selection?" : {
 
     },
+    "Are you sure you want to sign out of this device?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to sign out of this device?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu cihazdan çıkış yapmak istediğine emin misin?"
+          }
+        }
+      }
+    },
+    "Avg" : {
+
+    },
     "Back" : {
 
     },
@@ -249,9 +271,6 @@
       }
     },
     "Broke Pair" : {
-
-    },
-    "Broke Pair is a stub for now." : {
 
     },
     "Camera access" : {
@@ -361,6 +380,22 @@
     },
     "Completed" : {
 
+    },
+    "Confirm below if you want to separate this diary from your partner." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm below if you want to separate this diary from your partner."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu günlüğü partnerinden ayırmak istiyorsan aşağıdan onayla."
+          }
+        }
+      }
     },
     "Confirm Delete Account" : {
 
@@ -475,8 +510,566 @@
         }
       }
     },
-    "Dashboard" : {
-
+    "dashboard.blur.moreBothWroteDaysForSync" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more shared days to see your sync"
+          }
+        }
+      }
+    },
+    "dashboard.blur.moreSharedDaysForPulse" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more shared days to unlock your pulse"
+          }
+        }
+      }
+    },
+    "dashboard.blur.pulseForming" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write together to unlock your pulse"
+          }
+        }
+      }
+    },
+    "dashboard.blur.syncNeedsData" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write together to unlock emotional sync"
+          }
+        }
+      }
+    },
+    "dashboard.blur.trendsNeedMoreData" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More weekly data needed for trend insights"
+          }
+        }
+      }
+    },
+    "dashboard.emDash" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "—"
+          }
+        }
+      }
+    },
+    "dashboard.notEnoughData" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough data yet"
+          }
+        }
+      }
+    },
+    "dashboard.pulse.formingRhythm" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep writing — your rhythm is forming."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.insufficientDataHint" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few more shared days unlock your relationship pulse."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.phrase.glowing" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glowing — you’re showing up for each other."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.phrase.starting" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting out — small steps count."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.phrase.steady" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steady — a gentle rhythm is taking shape."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.phrase.strong" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strong — you’re building something real."
+          }
+        }
+      }
+    },
+    "dashboard.pulse.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relationship pulse"
+          }
+        }
+      }
+    },
+    "dashboard.retry" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "dashboard.sharedDays.bothSubtitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld shared days"
+          }
+        }
+      }
+    },
+    "dashboard.sharedDays.bothTitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both wrote"
+          }
+        }
+      }
+    },
+    "dashboard.sharedDays.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared days"
+          }
+        }
+      }
+    },
+    "dashboard.sharedDays.totalSubtitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days with an entry"
+          }
+        }
+      }
+    },
+    "dashboard.soundtrack.fallbackTitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your soundtrack"
+          }
+        }
+      }
+    },
+    "dashboard.soundtrack.openPlaylist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open playlist in Spotify"
+          }
+        }
+      }
+    },
+    "dashboard.soundtrack.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared soundtrack"
+          }
+        }
+      }
+    },
+    "dashboard.soundtrack.unknownArtist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown artist"
+          }
+        }
+      }
+    },
+    "dashboard.soundtrack.unknownTitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown track"
+          }
+        }
+      }
+    },
+    "dashboard.streak.subtitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In a row, both wrote"
+          }
+        }
+      }
+    },
+    "dashboard.streak.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current streak"
+          }
+        }
+      }
+    },
+    "dashboard.streak.unit.days" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days"
+          }
+        }
+      }
+    },
+    "dashboard.sync.allTime" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All time"
+          }
+        }
+      }
+    },
+    "dashboard.sync.lastMonth" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
+          }
+        }
+      }
+    },
+    "dashboard.sync.percent" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        }
+      }
+    },
+    "dashboard.sync.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emotional sync"
+          }
+        }
+      }
+    },
+    "dashboard.thisMonth.entries" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries"
+          }
+        }
+      }
+    },
+    "dashboard.thisMonth.photos" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        }
+      }
+    },
+    "dashboard.thisMonth.songs" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songs"
+          }
+        }
+      }
+    },
+    "dashboard.thisMonth.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
+          }
+        }
+      }
+    },
+    "dashboard.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashboard"
+          }
+        }
+      }
+    },
+    "dashboard.trends.axis.sadHappy" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sad → Happy"
+          }
+        }
+      }
+    },
+    "dashboard.trends.axis.stressedRelaxed" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stressed → Relaxed"
+          }
+        }
+      }
+    },
+    "dashboard.trends.axis.tiredEnergetic" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tired → Energetic"
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.energetic.down" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy dipped a little this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.energetic.flat" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy held steady this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.energetic.up" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You both felt more energetic this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.happy.down" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mood felt a bit heavier this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.happy.flat" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happiness held steady this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.happy.up" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You both felt a little happier this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.noCompare" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough data to compare months yet."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.relaxed.down" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things felt a bit more tense this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.relaxed.flat" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calm vs stress held steady this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.summary.relaxed.up" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You both felt more relaxed this month."
+          }
+        }
+      }
+    },
+    "dashboard.trends.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mood trends"
+          }
+        }
+      }
+    },
+    "dashboard.windowFootnote" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – %@"
+          }
+        }
+      }
     },
     "Dear Diary" : {
       "extractionState" : "stale",
@@ -498,13 +1091,26 @@
     "Deer Diary" : {
 
     },
+    "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deer Diary iki kişiyle çalışır. Partnerinin katılıp ortak günlüğünüzü başlatması için davet linkini paylaş."
+          }
+        }
+      }
+    },
     "Delete" : {
 
     },
     "Delete Account" : {
-
-    },
-    "Delete account request saved as a stub." : {
 
     },
     "Device timezone is required to finish setup." : {
@@ -778,25 +1384,6 @@
         }
       }
     },
-    "Deer Diary" : {
-
-    },
-    "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deer Diary works as a pair. Share your invite link so your partner can join and start your shared diary."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deer Diary iki kişiyle çalışır. Partnerinin katılıp ortak günlüğünüzü başlatması için davet linkini paylaş."
-          }
-        }
-      }
-    },
     "Google" : {
 
     },
@@ -851,6 +1438,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruh halin nasıldı?"
+          }
+        }
+      }
+    },
+    "If you delete your account, you will lose access to this diary. Shared content may remain visible to your partner depending on how your pair is configured." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you delete your account, you will lose access to this diary. Shared content may remain visible to your partner depending on how your pair is configured."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabını silersen bu günlüğe erişimini kaybedersin. Çift ayarlarınıza bağlı olarak ortak içerik partnerin için görünür olmaya devam edebilir."
           }
         }
       }
@@ -958,7 +1561,20 @@
       }
     },
     "Leave this device safely" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave this device safely"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu cihazdan güvenle çık"
+          }
+        }
+      }
     },
     "Let’s get started" : {
 
@@ -1247,22 +1863,48 @@
         }
       }
     },
+    "Photo preview saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo preview saved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraf önizlemesi kaydedildi."
+          }
+        }
+      }
+    },
     "Photo, name, language, account details" : {
 
     },
-    "Pick photo from gallery" : {
-
+    "Pick a photo from the gallery, adjust the zoom, then tap Save." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a photo from the gallery, adjust the zoom, then tap Save."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galeriden bir fotoğraf seç, yakınlaştırmayı ayarla, ardından Kaydet’e dokun."
+          }
+        }
+      }
     },
-    "Pick photo from gallery, zoom it into the circle, then save when avatar upload is available." : {
+    "Pick photo from gallery" : {
 
     },
     "Pick the day your relationship began. You can fine-tune details later in settings." : {
 
     },
     "Playlist display name" : {
-
-    },
-    "Playlist rename is ready in the UI. Backend Spotify playlist update API is still pending." : {
 
     },
     "Please add at least one daily photo." : {
@@ -1307,8 +1949,21 @@
     "Preview how this entry will look, then save it." : {
 
     },
-    "Profile photo upload is ready in the UI. Backend avatar upload API is still pending." : {
-
+    "Privacy shield" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy shield"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik kalkanı"
+          }
+        }
+      }
     },
     "Profile Settings" : {
 
@@ -1435,6 +2090,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mevcut eşleşmeni değiştirmek mi istiyorsun?"
+          }
+        }
+      }
+    },
+    "Request received" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request received"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstek alındı"
           }
         }
       }
@@ -1598,7 +2269,36 @@
       }
     },
     "Sign Out" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış Yap"
+          }
+        }
+      }
+    },
+    "Sign out?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yapılsın mı?"
+          }
+        }
+      }
     },
     "Skip" : {
       "localizations" : {
@@ -1704,9 +2404,6 @@
     "This action is currently unavailable." : {
 
     },
-    "This action is not connected to the database yet. When enabled, your pair will become inactive, you will not be able to rejoin that pair, and shared data will remain stored until your partner leaves the pair." : {
-
-    },
     "This day stayed empty. Some days are just for living." : {
 
     },
@@ -1725,9 +2422,6 @@
           }
         }
       }
-    },
-    "This will be connected after the backend pair lifecycle endpoint is ready." : {
-
     },
     "Tired" : {
 
@@ -1767,6 +2461,9 @@
 
     },
     "We’re sorry something went wrong on our end. You can try again — if it happens again, you’ll be asked to sign in again." : {
+
+    },
+    "Week" : {
 
     },
     "When did you start dating?" : {

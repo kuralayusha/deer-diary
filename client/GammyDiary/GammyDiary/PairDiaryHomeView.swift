@@ -7,6 +7,7 @@ struct PairDiaryHomeView: View {
   let pairId: UUID
 
   @EnvironmentObject private var timelineStore: PairDiaryTimelineStore
+  @EnvironmentObject private var localization: AppLocalization
 
   /// Sadece SwiftUI Preview; canlıda `timelineStore` kullanılır.
   @State private var previewTimeline: DiaryTimelineResponse?
@@ -55,7 +56,7 @@ struct PairDiaryHomeView: View {
         } else if let err = effectiveError, effectiveTimeline == nil {
           Text(err)
             .foregroundStyle(GammyTheme.error)
-          Button(String(localized: "Retry")) {
+          Button(localization.string("Retry")) {
             Task { await retryLoad() }
           }
           .buttonStyle(GammyPrimaryButtonStyle())
@@ -68,7 +69,7 @@ struct PairDiaryHomeView: View {
             timelineLoadMoreTrigger(total: timeline.segments.count)
           }
         } else {
-          Text(String(localized: "No timeline data"))
+          Text(localization.string("No timeline data"))
             .foregroundStyle(.secondary)
         }
       }
@@ -132,7 +133,7 @@ struct PairDiaryHomeView: View {
 
   private func dayCard(seg: TimelineSegmentDTO) -> some View {
     let rawDate = seg.date ?? ""
-    let dateLabel = rawDate.isEmpty ? "—" : Self.displayDate(rawDate)
+    let dateLabel = rawDate.isEmpty ? "—" : Self.displayDate(rawDate, locale: localization.locale)
     let canOpen = seg.canOpen ?? false
     let sideA = seg.sideASubmitted ?? false
     let sideB = seg.sideBSubmitted ?? false
@@ -141,6 +142,7 @@ struct PairDiaryHomeView: View {
     let viewerWrote = viewerIsA ? sideA : sideB
     let partnerWrote = viewerIsA ? sideB : sideA
     let viewerTimeZone = resolvedViewerTimeZone()
+    let dayCanAcceptNewEntry = Self.isWritableDate(rawDate, in: viewerTimeZone)
     let visual = dayCardVisual(
       seg: seg,
       rawDate: rawDate,
@@ -178,14 +180,14 @@ struct PairDiaryHomeView: View {
         HStack(spacing: 6) {
           submissionIndicator(
             submitted: sideA,
-            dayCanOpen: canOpen,
+            dayCanAcceptNewEntry: dayCanAcceptNewEntry,
             isSideA: true,
             rawDate: rawDate,
             viewerTimeZone: viewerTimeZone
           )
           submissionIndicator(
             submitted: sideB,
-            dayCanOpen: canOpen,
+            dayCanAcceptNewEntry: dayCanAcceptNewEntry,
             isSideA: false,
             rawDate: rawDate,
             viewerTimeZone: viewerTimeZone
@@ -217,7 +219,7 @@ struct PairDiaryHomeView: View {
           .buttonStyle(.plain)
         } else {
           Label {
-            Text(String(localized: "Final chance to complete yesterday."))
+            Text(localization.string("Final chance to complete yesterday."))
               .font(.caption.weight(.semibold))
           } icon: {
             Image(systemName: "clock.badge.exclamationmark")
@@ -234,7 +236,7 @@ struct PairDiaryHomeView: View {
 
       actionRow(
         cta: visual.cta,
-        canOpen: canOpen,
+        actionEnabled: visual.isEnabled,
         dateLabel: rawDate,
         opensCreationFlow: visual.opensCreationFlow,
         viewerIanaTimezoneId: effectiveTimeline?.viewerIanaTimezone
@@ -257,12 +259,12 @@ struct PairDiaryHomeView: View {
   @ViewBuilder
   private func actionRow(
     cta: String,
-    canOpen: Bool,
+    actionEnabled: Bool,
     dateLabel: String,
     opensCreationFlow: Bool,
     viewerIanaTimezoneId: String?
   ) -> some View {
-    if canOpen, let session {
+    if actionEnabled, let session {
       if opensCreationFlow {
         Button {
           GammyFeedback.stepChanged()
@@ -338,7 +340,7 @@ struct PairDiaryHomeView: View {
           .stroke(Color.white.opacity(0.3), lineWidth: 1)
       )
       .allowsHitTesting(false)
-      .accessibilityHint(String(localized: "This action is currently unavailable."))
+      .accessibilityHint(localization.string("This action is currently unavailable."))
     }
   }
 
@@ -354,11 +356,11 @@ struct PairDiaryHomeView: View {
     let isYesterday = Self.isYesterday(rawDate, in: viewerTimeZone)
     if viewerWrote && partnerWrote {
       return DayCardVisual(
-        title: isToday ? String(localized: "Today") : (isYesterday ? String(localized: "Yesterday") : String(localized: "Completed")),
+        title: isToday ? localization.string("Today") : (isYesterday ? localization.string("Yesterday") : localization.string("Completed")),
         subtitle: isYesterday
-          ? String(localized: "You showed up for each other, that's everything.")
-          : String(localized: "Ready! You can open this diary together."),
-        cta: String(localized: "Open diary"),
+          ? localization.string("You showed up for each other, that's everything.")
+          : localization.string("Ready! You can open this diary together."),
+        cta: localization.string("Open diary"),
         opensCreationFlow: false,
         leadingIcon: "checkmark.seal.fill",
         iconColor: Color(red: 0.21, green: 0.62, blue: 0.39),
@@ -377,9 +379,9 @@ struct PairDiaryHomeView: View {
     if isToday {
       if !viewerWrote && !partnerWrote {
         return DayCardVisual(
-          title: String(localized: "Today"),
-          subtitle: String(localized: "No one has written yet. Take the first step ✨"),
-          cta: String(localized: "Write your daily diary"),
+          title: localization.string("Today"),
+          subtitle: localization.string("No one has written yet. Take the first step ✨"),
+          cta: localization.string("Write your daily diary"),
           opensCreationFlow: true,
           leadingIcon: "square.and.pencil",
           iconColor: GammyTheme.primary,
@@ -397,9 +399,9 @@ struct PairDiaryHomeView: View {
 
       if viewerWrote && !partnerWrote {
         return DayCardVisual(
-          title: String(localized: "Today"),
-          subtitle: String(localized: "You wrote. Now waiting for your partner 💭"),
-          cta: String(localized: "View your daily diary"),
+          title: localization.string("Today"),
+          subtitle: localization.string("You wrote. Now waiting for your partner 💭"),
+          cta: localization.string("View your daily diary"),
           opensCreationFlow: false,
           leadingIcon: "checkmark.circle.fill",
           iconColor: Color(red: 0.22, green: 0.6, blue: 0.4),
@@ -416,9 +418,9 @@ struct PairDiaryHomeView: View {
       }
 
       return DayCardVisual(
-        title: String(localized: "Today"),
-        subtitle: String(localized: "Your partner wrote today. Add yours to unlock together ✨"),
-        cta: String(localized: "Add your daily diary"),
+        title: localization.string("Today"),
+        subtitle: localization.string("Your partner wrote today. Add yours to unlock together ✨"),
+        cta: localization.string("Add your daily diary"),
         opensCreationFlow: true,
         leadingIcon: "sparkles",
         iconColor: Color(red: 0.49, green: 0.35, blue: 0.78),
@@ -445,9 +447,9 @@ struct PairDiaryHomeView: View {
 
       if !viewerWrote && !partnerWrote {
         return DayCardVisual(
-          title: String(localized: "Yesterday"),
-          subtitle: String(localized: "No one wrote yet. Today is your last chance ⏳"),
-          cta: String(localized: "Write your daily diary"),
+          title: localization.string("Yesterday"),
+          subtitle: localization.string("No one wrote yet. Today is your last chance ⏳"),
+          cta: localization.string("Write your daily diary"),
           opensCreationFlow: true,
           leadingIcon: "exclamationmark.triangle.fill",
           iconColor: urgentIconColor,
@@ -465,9 +467,9 @@ struct PairDiaryHomeView: View {
 
       if viewerWrote && !partnerWrote {
         return DayCardVisual(
-          title: String(localized: "Yesterday"),
-          subtitle: String(localized: "You wrote. Final day for your partner to complete ⏳"),
-          cta: String(localized: "View your daily diary"),
+          title: localization.string("Yesterday"),
+          subtitle: localization.string("You wrote. Final day for your partner to complete ⏳"),
+          cta: localization.string("View your daily diary"),
           opensCreationFlow: false,
           leadingIcon: "clock.arrow.trianglehead.counterclockwise.rotate.90",
           iconColor: urgentIconColor,
@@ -478,15 +480,15 @@ struct PairDiaryHomeView: View {
           showYesterdayWarning: true,
           warningColor: urgentWarningColor,
           warningBackground: urgentWarningBackground,
-          warningCTA: String(localized: "Remind your partner"),
+          warningCTA: localization.string("Remind your partner"),
           isEnabled: canOpen
         )
       }
 
       return DayCardVisual(
-        title: String(localized: "Yesterday"),
-        subtitle: String(localized: "Your partner wrote yesterday. Last day: add yours now ✨"),
-        cta: String(localized: "Add your daily diary"),
+        title: localization.string("Yesterday"),
+        subtitle: localization.string("Your partner wrote yesterday. Last day: add yours now ✨"),
+        cta: localization.string("Add your daily diary"),
         opensCreationFlow: true,
         leadingIcon: "exclamationmark.bubble.fill",
         iconColor: urgentIconColor,
@@ -504,9 +506,9 @@ struct PairDiaryHomeView: View {
 
     if !viewerWrote && !partnerWrote {
       return DayCardVisual(
-        title: String(localized: "Locked"),
-        subtitle: String(localized: "This day stayed empty. Some days are just for living."),
-        cta: String(localized: "Locked"),
+        title: localization.string("Locked"),
+        subtitle: localization.string("This day stayed empty. Some days are just for living."),
+        cta: localization.string("Locked"),
         opensCreationFlow: false,
         leadingIcon: "lock.fill",
         iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
@@ -524,9 +526,9 @@ struct PairDiaryHomeView: View {
 
     if viewerWrote && !partnerWrote {
       return DayCardVisual(
-        title: String(localized: "Incomplete"),
-        subtitle: String(localized: "You wrote but your partner did not. This day stayed incomplete."),
-        cta: String(localized: "View your daily diary"),
+        title: localization.string("Incomplete"),
+        subtitle: localization.string("You wrote but your partner did not. This day stayed incomplete."),
+        cta: localization.string("View your daily diary"),
         opensCreationFlow: false,
         leadingIcon: "lock.open.fill",
         iconColor: Color(red: 0.26, green: 0.55, blue: 0.87),
@@ -543,9 +545,9 @@ struct PairDiaryHomeView: View {
     }
 
     return DayCardVisual(
-      title: String(localized: "Locked"),
-      subtitle: String(localized: "Your partner wrote but you did not. Your daily diary is locked now."),
-      cta: String(localized: "Locked"),
+      title: localization.string("Locked"),
+      subtitle: localization.string("Your partner wrote but you did not. Your daily diary is locked now."),
+      cta: localization.string("Locked"),
       opensCreationFlow: false,
       leadingIcon: "lock.fill",
       iconColor: Color(red: 0.52, green: 0.54, blue: 0.61),
@@ -609,6 +611,10 @@ struct PairDiaryHomeView: View {
     return dateText == isoDateString(for: yesterday, in: timeZone)
   }
 
+  private static func isWritableDate(_ dateText: String, in timeZone: TimeZone) -> Bool {
+    isToday(dateText, in: timeZone) || isYesterday(dateText, in: timeZone)
+  }
+
   private static func isoDateString(for date: Date, in timeZone: TimeZone) -> String {
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
@@ -626,25 +632,25 @@ struct PairDiaryHomeView: View {
     return formatter.date(from: value)
   }
 
-  private static func displayDate(_ isoDate: String) -> String {
+  private static func displayDate(_ isoDate: String, locale: Locale) -> String {
     guard let date = Self.dateFromISO(isoDate) else { return isoDate }
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.locale = Locale.current
+    formatter.locale = locale
     formatter.dateFormat = "dd MMMM yyyy"
     return formatter.string(from: date)
   }
 
   private func gapCollapsedCard(seg: TimelineSegmentDTO) -> some View {
-    let from = Self.displayDate(seg.fromDate ?? "")
-    let to = Self.displayDate(seg.toDate ?? "")
+    let from = Self.displayDate(seg.fromDate ?? "", locale: localization.locale)
+    let to = Self.displayDate(seg.toDate ?? "", locale: localization.locale)
     let muted = Color(red: 0.55, green: 0.57, blue: 0.6)
     return VStack(spacing: 6) {
       Text("\(to)")
         .font(.caption.weight(.medium))
         .foregroundStyle(muted.opacity(0.92))
         .multilineTextAlignment(.center)
-      Text(String(localized: "These Days You Were Not Here"))
+      Text(localization.string("These Days You Were Not Here"))
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(muted)
         .multilineTextAlignment(.center)
@@ -658,8 +664,8 @@ struct PairDiaryHomeView: View {
   }
 
   private func gapCard(seg: TimelineSegmentDTO) -> some View {
-    let from = Self.displayDate(seg.fromDate ?? "")
-    let to = Self.displayDate(seg.toDate ?? "")
+    let from = Self.displayDate(seg.fromDate ?? "", locale: localization.locale)
+    let to = Self.displayDate(seg.toDate ?? "", locale: localization.locale)
     let days = seg.gapDays ?? 0
     return VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .top, spacing: 12) {
@@ -673,10 +679,10 @@ struct PairDiaryHomeView: View {
           )
 
         VStack(alignment: .leading, spacing: 4) {
-          Text(String(localized: "No diaries"))
+          Text(localization.string("No diaries"))
             .font(.headline)
             .foregroundStyle(GammyTheme.onSurface)
-          Text(String(localized: "This day stayed empty. Some days are just for living."))
+          Text(localization.string("This day stayed empty. Some days are just for living."))
             .font(.caption)
             .foregroundStyle(GammyTheme.onSurfaceVariant)
           Text("\(from) – \(to) · \(days)d")
@@ -712,41 +718,41 @@ struct PairDiaryHomeView: View {
     case missed
   }
 
-  private func submissionIndicatorKind(submitted: Bool, dayCanOpen: Bool) -> SubmissionIndicatorKind {
+  private func submissionIndicatorKind(submitted: Bool, dayCanAcceptNewEntry: Bool) -> SubmissionIndicatorKind {
     if submitted { return .done }
-    if dayCanOpen { return .pendingWrite }
+    if dayCanAcceptNewEntry { return .pendingWrite }
     return .missed
   }
 
   /// Timeline’daki A/B ile izleyiciyi eşleştirir (VoiceOver).
   private func accessibilityParticipantLabel(isSideA: Bool) -> String {
     guard let t = effectiveTimeline else {
-      return isSideA ? String(localized: "Side A") : String(localized: "Side B")
+      return isSideA ? localization.string("Side A") : localization.string("Side B")
     }
     let viewerIsA = t.viewerUserId == t.userAId
     let isYou = isSideA ? viewerIsA : !viewerIsA
-    return isYou ? String(localized: "You") : String(localized: "Partner")
+    return isYou ? localization.string("You") : localization.string("Partner")
   }
 
   private func submissionAccessibilitySummary(kind: SubmissionIndicatorKind) -> String {
     switch kind {
     case .done:
-      return String(localized: "Daily diary submitted")
+      return localization.string("Daily diary submitted")
     case .pendingWrite:
-      return String(localized: "Not submitted yet — still open")
+      return localization.string("Not submitted yet — still open")
     case .missed:
-      return String(localized: "Not submitted")
+      return localization.string("Not submitted")
     }
   }
 
   private func submissionIndicator(
     submitted: Bool,
-    dayCanOpen: Bool,
+    dayCanAcceptNewEntry: Bool,
     isSideA: Bool,
     rawDate: String,
     viewerTimeZone: TimeZone
   ) -> some View {
-    let kind = submissionIndicatorKind(submitted: submitted, dayCanOpen: dayCanOpen)
+    let kind = submissionIndicatorKind(submitted: submitted, dayCanAcceptNewEntry: dayCanAcceptNewEntry)
     let participant = accessibilityParticipantLabel(isSideA: isSideA)
     let summary = submissionAccessibilitySummary(kind: kind)
     return SubmissionIndicatorGlyphView(
@@ -1086,6 +1092,8 @@ private struct PairDiaryHomeChromePreview: View {
     .environmentObject(auth)
     .environmentObject(root)
     .environmentObject(pairDiaryTimelineStore)
+    .environmentObject(AppLocalization())
+    .environmentObject(PairDashboardStore())
     .task {
       root.isLoadingMe = false
       root.onboardingCompleted = true
@@ -1116,6 +1124,7 @@ private struct PairDiaryHomeChromePreview: View {
     PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.fullScenarioTimeline)
   }
   .environmentObject(PairDiaryTimelineStore())
+  .environmentObject(AppLocalization())
 }
 
 #Preview("Pair Diary — gap sandwich (locked streak)") {
@@ -1123,6 +1132,7 @@ private struct PairDiaryHomeChromePreview: View {
     PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.gapSandwichTimeline)
   }
   .environmentObject(PairDiaryTimelineStore())
+  .environmentObject(AppLocalization())
 }
 
 #Preview("Pair Diary — two locked days") {
@@ -1130,6 +1140,7 @@ private struct PairDiaryHomeChromePreview: View {
     PairDiaryHomeView(previewTimeline: PairDiaryPreviewFactory.twoLockedDaysTimeline)
   }
   .environmentObject(PairDiaryTimelineStore())
+  .environmentObject(AppLocalization())
 }
 
 #Preview("Pair Diary Home - With App Chrome") {

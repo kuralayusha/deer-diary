@@ -6,6 +6,7 @@ struct RootShellView: View {
   @EnvironmentObject private var root: RootFlowViewModel
   @EnvironmentObject private var localization: AppLocalization
   @StateObject private var pairDiaryTimelineStore = PairDiaryTimelineStore()
+  @StateObject private var pairDashboardStore = PairDashboardStore()
 
   private var unexpectedErrorAlertBinding: Binding<Bool> {
     Binding(
@@ -17,7 +18,7 @@ struct RootShellView: View {
   var body: some View {
     Group {
       if root.isLoadingMe {
-        ProgressView(String(localized: "Loading…"))
+        ProgressView(localization.string("Loading…"))
       } else if auth.session != nil, !root.hasAppliedMeSnapshot {
         Color.clear
       } else if !root.onboardingCompleted, let session = auth.session {
@@ -37,6 +38,7 @@ struct RootShellView: View {
           }
         }
           .environmentObject(pairDiaryTimelineStore)
+          .environmentObject(pairDashboardStore)
           .task(id: root.activePair?.id) {
             guard
               AppConfig.shouldEnableLiveServices,
@@ -65,18 +67,17 @@ struct RootShellView: View {
       localization.syncServerLanguageCode(newValue)
     }
     .alert(
-      String(localized: "Oops, there was an unexpected error!"),
+      localization.string("Oops, there was an unexpected error!"),
       isPresented: unexpectedErrorAlertBinding
     ) {
-      Button(String(localized: "Reload")) {
+      Button(localization.string("Reload")) {
         guard let session = auth.session else { return }
         Task { await root.retryMeAfterUnexpectedError(session: session) }
       }
     } message: {
       Text(
-        String(
-          localized:
-            "We’re sorry something went wrong on our end. You can try again — if it happens again, you’ll be asked to sign in again."
+        localization.string(
+          "We’re sorry something went wrong on our end. You can try again — if it happens again, you’ll be asked to sign in again."
         )
       )
     }
