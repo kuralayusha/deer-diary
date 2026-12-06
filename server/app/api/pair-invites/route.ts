@@ -1,4 +1,4 @@
-import { inviteCodeForUserId } from "@/lib/api/invite-code";
+import { generateInviteCode } from "@/lib/api/invite-code";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     return jsonOk({ pair_invite: reusable });
   }
 
-  const code = inviteCodeForUserId(inviter);
+  const code = generateInviteCode();
   const latest = inviteRows?.[0];
 
   if (latest) {
