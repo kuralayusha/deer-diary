@@ -1,3 +1,5 @@
+import { safeIanaTimeZone } from "@/lib/dashboard/timezone";
+
 /** Pure timeline builder for pair diary cards (day + collapsed gap segments). */
 
 export type RawDiaryEntry = {
@@ -136,7 +138,8 @@ export function buildDiaryTimeline(input: {
   now?: Date;
 }): TimelineSegment[] {
   const now = input.now ?? new Date();
-  const viewerTimeZone = input.viewerIanaTimezone || "UTC";
+  // Profile time zones are user input; an unknown one must not break the timeline.
+  const viewerTimeZone = safeIanaTimeZone(input.viewerIanaTimezone);
 
   const pairStart = input.pairCreatedAt.slice(0, 10);
   const todayStr = new Intl.DateTimeFormat("en-CA", {

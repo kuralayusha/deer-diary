@@ -5,18 +5,13 @@ import { NextResponse } from "next/server";
  * @see https://developer.apple.com/documentation/xcode/supporting-associated-domains
  */
 export async function GET() {
-  const appId =
-    process.env.NEXT_PUBLIC_IOS_APP_ID?.trim() || "TEAMID.dev.yusha.GammyDiary";
+  // "<TEAM_ID>.<bundle id>"; Universal Links stay off until it is configured.
+  const appId = process.env.NEXT_PUBLIC_IOS_APP_ID?.trim();
 
   const body = {
     applinks: {
       apps: [] as string[],
-      details: [
-        {
-          appID: appId,
-          paths: ["/invite/*"],
-        },
-      ],
+      details: appId ? [{ appID: appId, paths: ["/invite/*"] }] : [],
     },
   };
 

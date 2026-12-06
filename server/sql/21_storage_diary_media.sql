@@ -36,20 +36,14 @@ create policy "diary_media_insert_own_member_path"
     )
   );
 
+-- Partner photos are only reachable through the API, which applies the reveal rule.
 create policy "diary_media_select_own_member_path"
   on storage.objects
   for select
   to authenticated
   using (
     bucket_id = 'diary-media'
-    and split_part(name, '/', 1) = 'pairs'
-    and split_part(name, '/', 3) = 'users'
-    and exists (
-      select 1
-      from public.pairs p
-      where p.id::text = split_part(name, '/', 2)
-      and (p.user_a_id = (select auth.uid()) or p.user_b_id = (select auth.uid()))
-    )
+    and split_part(name, '/', 4) = (select auth.uid())::text
   );
 
 create policy "diary_media_update_own_member_path"
@@ -62,7 +56,15 @@ create policy "diary_media_update_own_member_path"
   )
   with check (
     bucket_id = 'diary-media'
+    and split_part(name, '/', 1) = 'pairs'
+    and split_part(name, '/', 3) = 'users'
     and split_part(name, '/', 4) = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.pairs p
+      where p.id::text = split_part(name, '/', 2)
+      and (p.user_a_id = (select auth.uid()) or p.user_b_id = (select auth.uid()))
+    )
   );
 
 create policy "diary_media_delete_own_member_path"

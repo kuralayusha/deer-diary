@@ -1,11 +1,11 @@
 import { buildDiaryTimeline } from "@/lib/api/build-diary-timeline";
+import { isOwnMediaPath, mediaBucket } from "@/lib/api/diary-media";
 import { getPairForMember } from "@/lib/api/pair-access";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const mediaBucket = process.env.SUPABASE_DIARY_MEDIA_BUCKET ?? "diary-media";
 const signedReadTtlSeconds = Number(process.env.SUPABASE_SIGNED_READ_TTL_SECONDS ?? "3600");
 
 type DiaryEntryRow = {
@@ -31,35 +31,33 @@ type DecoratedDiaryEntryRow = DiaryEntryRow & {
   photo_outfit_urls: string[];
 };
 
-function parseStorageValue(raw: string): { bucket: string; path: string } | null {
-  const v = raw.trim();
-  if (!v || v.startsWith("http://") || v.startsWith("https://")) return null;
-  const slash = v.indexOf("/");
-  if (slash <= 0) return null;
-  return { bucket: v.slice(0, slash), path: v.slice(slash + 1) };
-}
-
-async function toRenderableUrl(
+/** Signs only paths inside the author's own folder; anything else is dropped. */
+async function signPhotos(
   admin: ReturnType<typeof createServiceRoleClient>,
-  raw: string,
-): Promise<string> {
-  const parsed = parseStorageValue(raw);
-  if (!parsed) return raw;
-  if (parsed.bucket !== mediaBucket) return raw;
-  const { data, error } = await admin.storage
-    .from(parsed.bucket)
-    .createSignedUrl(parsed.path, Math.max(60, signedReadTtlSeconds));
-  if (error || !data?.signedUrl) return raw;
-  return data.signedUrl;
+  entry: DiaryEntryRow,
+  values: string[] | null,
+): Promise<string[]> {
+  const own = (values ?? []).filter((v) => isOwnMediaPath(v, entry.pair_id, entry.author_user_id));
+  const signed = await Promise.all(
+    own.map(async (value) => {
+      const { data } = await admin.storage
+        .from(mediaBucket)
+        .createSignedUrl(value.slice(mediaBucket.length + 1), Math.max(60, signedReadTtlSeconds));
+      return data?.signedUrl ?? null;
+    }),
+  );
+  return signed.filter((url): url is string => url !== null);
 }
 
 async function decorateEntryPhotos(
   admin: ReturnType<typeof createServiceRoleClient>,
   entry: DiaryEntryRow,
-): Promise<DecoratedDiaryEntryRow> {
-  const daily = await Promise.all((entry.photo_daily_urls ?? []).map((v) => toRenderableUrl(admin, v)));
-  const food = await Promise.all((entry.photo_food_urls ?? []).map((v) => toRenderableUrl(admin, v)));
-  const outfit = await Promise.all((entry.photo_outfit_urls ?? []).map((v) => toRenderableUrl(admin, v)));
+): Promise<DiaryEntryRow> {
+  const [daily, food, outfit] = await Promise.all([
+    signPhotos(admin, entry, entry.photo_daily_urls),
+    signPhotos(admin, entry, entry.photo_food_urls),
+    signPhotos(admin, entry, entry.photo_outfit_urls),
+  ]);
   return {
     ...entry,
     photo_daily_urls: daily,

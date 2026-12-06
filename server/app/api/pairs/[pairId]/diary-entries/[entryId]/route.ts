@@ -1,7 +1,7 @@
 import {
   clampMoodAxis,
-  validateOptionalUrlArray,
-  validatePhotoDailyUrls,
+  isEntryDate,
+  validatePhotoUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
@@ -87,7 +87,12 @@ export async function PATCH(
 
   const updates: Record<string, unknown> = {};
 
-  if (body.entry_date !== undefined) updates.entry_date = body.entry_date;
+  if (body.entry_date !== undefined) {
+    if (!isEntryDate(body.entry_date)) {
+      return jsonError(400, "entry_date must be a YYYY-MM-DD date");
+    }
+    updates.entry_date = body.entry_date;
+  }
   if (body.mood_stressed_relaxed !== undefined) {
     updates.mood_stressed_relaxed = clampMoodAxis(body.mood_stressed_relaxed);
   }
@@ -100,28 +105,11 @@ export async function PATCH(
   if (body.journal_daily !== undefined) {
     updates.journal_daily = body.journal_daily;
   }
-  if (body.photo_daily_urls !== undefined) {
-    const dailyErr = validatePhotoDailyUrls(body.photo_daily_urls);
-    if (dailyErr) return jsonError(400, dailyErr);
-    updates.photo_daily_urls = body.photo_daily_urls;
-  }
-
-  if (body.photo_food_urls !== undefined) {
-    const foodErr = validateOptionalUrlArray(
-      "photo_food_urls",
-      body.photo_food_urls,
-    );
-    if (foodErr) return jsonError(400, foodErr);
-    updates.photo_food_urls = body.photo_food_urls;
-  }
-
-  if (body.photo_outfit_urls !== undefined) {
-    const outfitErr = validateOptionalUrlArray(
-      "photo_outfit_urls",
-      body.photo_outfit_urls,
-    );
-    if (outfitErr) return jsonError(400, outfitErr);
-    updates.photo_outfit_urls = body.photo_outfit_urls;
+  for (const field of ["photo_daily_urls", "photo_food_urls", "photo_outfit_urls"] as const) {
+    if (body[field] === undefined) continue;
+    const photoErr = validatePhotoUrls(field, body[field], pairId, auth.ctx.user.id);
+    if (photoErr) return jsonError(400, photoErr);
+    updates[field] = body[field];
   }
 
   if (Object.keys(updates).length === 0) {

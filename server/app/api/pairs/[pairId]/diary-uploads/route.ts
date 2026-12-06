@@ -2,13 +2,13 @@ import { randomUUID } from "crypto";
 
 import sharp from "sharp";
 
+import { mediaBucket as bucketName } from "@/lib/api/diary-media";
 import { getPairForMember } from "@/lib/api/pair-access";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const bucketName = process.env.SUPABASE_DIARY_MEDIA_BUCKET ?? "diary-media";
 const allowedKinds = new Set(["daily", "outfit", "food"]);
 
 export async function POST(

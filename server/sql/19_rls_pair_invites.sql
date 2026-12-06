@@ -6,10 +6,6 @@ alter table public.pair_invites enable row level security;
 drop policy if exists "pair_invites_insert_own" on public.pair_invites;
 drop policy if exists "pair_invites_select_own" on public.pair_invites;
 
-create policy "pair_invites_insert_own"
-  on public.pair_invites for insert
-  with check ((select auth.uid()) = inviter_user_id);
-
 create policy "pair_invites_select_own"
   on public.pair_invites for select
   using (

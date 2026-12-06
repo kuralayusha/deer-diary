@@ -1,7 +1,7 @@
 import {
   clampMoodAxis,
-  validateOptionalUrlArray,
-  validatePhotoDailyUrls,
+  isEntryDate,
+  validatePhotoUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
@@ -75,24 +75,15 @@ export async function POST(
     return jsonError(400, "Invalid JSON body");
   }
 
-  if (!body.entry_date) return jsonError(400, "entry_date is required");
-
-  const dailyErr = validatePhotoDailyUrls(body.photo_daily_urls);
-  if (dailyErr) return jsonError(400, dailyErr);
-
-  const foodErr = validateOptionalUrlArray(
-    "photo_food_urls",
-    body.photo_food_urls,
-  );
-  if (foodErr) return jsonError(400, foodErr);
-
-  const outfitErr = validateOptionalUrlArray(
-    "photo_outfit_urls",
-    body.photo_outfit_urls,
-  );
-  if (outfitErr) return jsonError(400, outfitErr);
+  if (!isEntryDate(body.entry_date)) {
+    return jsonError(400, "entry_date must be a YYYY-MM-DD date");
+  }
 
   const authorId = auth.ctx.user.id;
+  for (const field of ["photo_daily_urls", "photo_food_urls", "photo_outfit_urls"] as const) {
+    const photoErr = validatePhotoUrls(field, body[field], pairId, authorId);
+    if (photoErr) return jsonError(400, photoErr);
+  }
 
   const row = {
     pair_id: pairId,

@@ -1,3 +1,5 @@
+import { isOwnMediaPath } from "@/lib/api/diary-media";
+
 const MOOD_AXIS_MIN = 0;
 const MOOD_AXIS_MAX = 10;
 const MOOD_AXIS_DEFAULT = 5;
@@ -10,25 +12,22 @@ export function clampMoodAxis(value: unknown): number {
   return Math.min(MOOD_AXIS_MAX, Math.max(MOOD_AXIS_MIN, Math.round(n)));
 }
 
-export function validatePhotoDailyUrls(urls: unknown): string | null {
-  if (urls === undefined) return null;
-  if (!Array.isArray(urls)) return "photo_daily_urls must be an array";
-  for (const u of urls) {
-    if (typeof u !== "string" || !u.trim()) {
-      return "photo_daily_urls must be non-empty strings";
-    }
-  }
-  return null;
+export function isEntryDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-export function validateOptionalUrlArray(
+export function validatePhotoUrls(
   fieldName: string,
   urls: unknown,
+  pairId: string,
+  authorId: string,
 ): string | null {
   if (urls === undefined) return null;
   if (!Array.isArray(urls)) return `${fieldName} must be an array`;
-  for (const u of urls) {
-    if (typeof u !== "string") return `${fieldName} must be string URLs`;
+  if (!urls.every((u) => isOwnMediaPath(u, pairId, authorId))) {
+    return `${fieldName} may only reference your own uploads`;
   }
   return null;
 }

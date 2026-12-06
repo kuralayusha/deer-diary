@@ -1,13 +1,13 @@
 import { randomUUID } from "crypto";
 
 import { validateDiaryUploadSignInput } from "@/lib/api/diary-upload-validation";
+import { mediaBucket as bucketName } from "@/lib/api/diary-media";
 import { getPairForMember } from "@/lib/api/pair-access";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const bucketName = process.env.SUPABASE_DIARY_MEDIA_BUCKET ?? "diary-media";
 
 export async function POST(
   request: Request,

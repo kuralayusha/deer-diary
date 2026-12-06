@@ -16,7 +16,23 @@ create policy "pairs_select_member"
     or (select auth.uid()) = user_b_id
   );
 
--- diary_entries: pair members can read entries in their pair
+-- Blind entry: you always see your own rows; your partner's row for a date
+-- only after you have written yours. security definer avoids RLS recursion.
+create or replace function public.has_own_diary_entry(p_pair_id uuid, p_entry_date date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.diary_entries
+    where pair_id = p_pair_id
+      and entry_date = p_entry_date
+      and author_user_id = auth.uid()
+  );
+$$;
+
 drop policy if exists "diary_entries_select_member" on public.diary_entries;
 create policy "diary_entries_select_member"
   on public.diary_entries for select
@@ -26,6 +42,10 @@ create policy "diary_entries_select_member"
       from public.pairs p
       where p.id = diary_entries.pair_id
         and ((select auth.uid()) = p.user_a_id or (select auth.uid()) = p.user_b_id)
+    )
+    and (
+      author_user_id = (select auth.uid())
+      or public.has_own_diary_entry(pair_id, entry_date)
     )
   );
 
