@@ -279,6 +279,8 @@ export function computePairDashboard(input: {
   entries: DiaryEntryDashboardRow[];
   userAId: string;
   userBId: string;
+  /** Whose dashboard this is: partner values stay hidden on dates they have not written. */
+  viewerUserId: string;
   defaultTimezone: string | null | undefined;
   now?: Date;
 }): PairDashboardPayload {
@@ -300,6 +302,15 @@ export function computePairDashboard(input: {
     }
     m.set(e.author_user_id, e);
   }
+
+  // Blind entry: averages and photo counts must not reveal a locked partner entry.
+  // Streak and participation only use who wrote, which the timeline already shows.
+  const isVisible = (e: DiaryEntryDashboardRow): boolean =>
+    e.author_user_id === input.viewerUserId
+    || byDate.get(e.entry_date)?.has(input.viewerUserId) === true;
+  const visibleByDate = new Map(
+    [...byDate].filter(([, authors]) => authors.has(input.viewerUserId)),
+  );
 
   const sharedDateList = [...byDate.keys()].sort((a, b) => compareYmd(a, b));
   const sharedTotal = sharedDateList.length;
@@ -326,7 +337,7 @@ export function computePairDashboard(input: {
   for (const e of input.entries) {
     if (!isYmdInInclusiveRange(e.entry_date, windowStart, windowEnd)) continue;
     entries30 += 1;
-    photos30 += photoCountForRow(e);
+    if (isVisible(e)) photos30 += photoCountForRow(e);
   }
 
   const mondayThisWeek = mondayWeekStartForYmd(todayYmd);
@@ -339,7 +350,7 @@ export function computePairDashboard(input: {
     stressed_relaxed: buildAxisTrend(
       "stressed_relaxed",
       weekStartsOldestFirst,
-      byDate,
+      visibleByDate,
       userAId,
       userBId,
       windowStart,
@@ -347,11 +358,11 @@ export function computePairDashboard(input: {
       prevStart,
       prevEnd,
     ),
-    sad_happy: buildAxisTrend("sad_happy", weekStartsOldestFirst, byDate, userAId, userBId, windowStart, windowEnd, prevStart, prevEnd),
+    sad_happy: buildAxisTrend("sad_happy", weekStartsOldestFirst, visibleByDate, userAId, userBId, windowStart, windowEnd, prevStart, prevEnd),
     tired_energetic: buildAxisTrend(
       "tired_energetic",
       weekStartsOldestFirst,
-      byDate,
+      visibleByDate,
       userAId,
       userBId,
       windowStart,

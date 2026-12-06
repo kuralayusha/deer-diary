@@ -62,6 +62,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ pairId: st
     entries,
     userAId: pair.user_a_id,
     userBId: pair.user_b_id,
+    viewerUserId: uid,
     defaultTimezone: typeof ds.default_timezone === "string" ? ds.default_timezone : null,
   });
 

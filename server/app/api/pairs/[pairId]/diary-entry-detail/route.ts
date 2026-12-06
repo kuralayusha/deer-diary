@@ -25,12 +25,6 @@ type DiaryEntryRow = {
   updated_at: string;
 };
 
-type DecoratedDiaryEntryRow = DiaryEntryRow & {
-  photo_daily_urls: string[];
-  photo_food_urls: string[];
-  photo_outfit_urls: string[];
-};
-
 /** Signs only paths inside the author's own folder; anything else is dropped. */
 async function signPhotos(
   admin: ReturnType<typeof createServiceRoleClient>,

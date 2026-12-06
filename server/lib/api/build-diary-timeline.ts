@@ -68,7 +68,6 @@ function enrichDay(
   submittedB: string | null,
   viewerUserId: string,
   userAId: string,
-  userBId: string,
 ): TimelineDaySegment {
   const viewerIsA = viewerUserId === userAId;
   const hasOwn = viewerIsA ? sideA : sideB;
@@ -93,14 +92,13 @@ function flushLockedEmptyRun(
   segments: TimelineSegment[],
   viewerUserId: string,
   userAId: string,
-  userBId: string,
 ) {
   if (run.length === 0) return;
 
   if (run.length <= 2) {
     for (const d of run) {
       segments.push(
-        enrichDay(d, false, false, null, null, viewerUserId, userAId, userBId),
+        enrichDay(d, false, false, null, null, viewerUserId, userAId),
       );
     }
     return;
@@ -111,7 +109,7 @@ function flushLockedEmptyRun(
   const middle = run.slice(1, -1);
 
   segments.push(
-    enrichDay(first, false, false, null, null, viewerUserId, userAId, userBId),
+    enrichDay(first, false, false, null, null, viewerUserId, userAId),
   );
 
   if (middle.length > 0) {
@@ -124,7 +122,7 @@ function flushLockedEmptyRun(
   }
 
   segments.push(
-    enrichDay(last, false, false, null, null, viewerUserId, userAId, userBId),
+    enrichDay(last, false, false, null, null, viewerUserId, userAId),
   );
 }
 
@@ -175,7 +173,6 @@ export function buildDiaryTimeline(input: {
       ascending,
       input.viewerUserId,
       input.userAId,
-      input.userBId,
     );
     lockedRun = [];
   };
@@ -201,7 +198,6 @@ export function buildDiaryTimeline(input: {
           slot?.b ?? null,
           input.viewerUserId,
           input.userAId,
-          input.userBId,
         ),
       );
       continue;
@@ -218,7 +214,6 @@ export function buildDiaryTimeline(input: {
           slot?.b ?? null,
           input.viewerUserId,
           input.userAId,
-          input.userBId,
         ),
       );
       continue;
