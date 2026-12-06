@@ -49,25 +49,12 @@ export async function GET(_request: Request, ctx: { params: Promise<{ pairId: st
         "photo_daily_urls",
         "photo_food_urls",
         "photo_outfit_urls",
-        "spotify_track_url",
-        "spotify_track_title",
-        "spotify_track_artist",
-        "spotify_track_album_name",
-        "spotify_track_artwork_url",
         "submitted_at",
       ].join(", "),
     )
     .eq("pair_id", pairId);
 
   if (entriesErr) return jsonError(500, entriesErr.message);
-
-  const { data: playlistRow, error: plErr } = await admin
-    .from("pair_spotify_playlists")
-    .select("spotify_playlist_id, playlist_name")
-    .eq("pair_id", pairId)
-    .maybeSingle();
-
-  if (plErr) return jsonError(500, plErr.message);
 
   const entries = (entriesRaw ?? []) as unknown as DiaryEntryDashboardRow[];
 
@@ -76,13 +63,6 @@ export async function GET(_request: Request, ctx: { params: Promise<{ pairId: st
     userAId: pair.user_a_id,
     userBId: pair.user_b_id,
     defaultTimezone: typeof ds.default_timezone === "string" ? ds.default_timezone : null,
-    playlist: playlistRow
-      ? {
-          spotify_playlist_id:
-            typeof playlistRow.spotify_playlist_id === "string" ? playlistRow.spotify_playlist_id : null,
-          playlist_name: typeof playlistRow.playlist_name === "string" ? playlistRow.playlist_name : null,
-        }
-      : null,
   });
 
   return jsonOk(payload, {

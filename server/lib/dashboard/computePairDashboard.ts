@@ -16,17 +16,7 @@ export type DiaryEntryDashboardRow = {
   photo_daily_urls: string[] | null;
   photo_food_urls: string[] | null;
   photo_outfit_urls: string[] | null;
-  spotify_track_url: string | null;
-  spotify_track_title: string | null;
-  spotify_track_artist: string | null;
-  spotify_track_album_name: string | null;
-  spotify_track_artwork_url: string | null;
   submitted_at: string;
-};
-
-export type PairSpotifyPlaylistRow = {
-  spotify_playlist_id: string | null;
-  playlist_name: string | null;
 };
 
 type AxisKey = "stressed_relaxed" | "sad_happy" | "tired_energetic";
@@ -70,25 +60,8 @@ export type PairDashboardPayload = {
   this_month: {
     entries_count: number;
     photos_count: number;
-    songs_count: number;
     window_start: string;
     window_end: string;
-  };
-  shared_soundtrack: {
-    tracks: Array<{
-      spotify_track_url: string;
-      title: string;
-      artist: string;
-      album_name: string | null;
-      artwork_url: string | null;
-      entry_date: string;
-      author_user_id: string;
-    }>;
-    playlist: {
-      spotify_playlist_id: string | null;
-      playlist_name: string | null;
-      playlist_open_url: string | null;
-    };
   };
 };
 
@@ -307,7 +280,6 @@ export function computePairDashboard(input: {
   userAId: string;
   userBId: string;
   defaultTimezone: string | null | undefined;
-  playlist: PairSpotifyPlaylistRow | null;
   now?: Date;
 }): PairDashboardPayload {
   const now = input.now ?? new Date();
@@ -351,12 +323,10 @@ export function computePairDashboard(input: {
 
   let entries30 = 0;
   let photos30 = 0;
-  let songs30 = 0;
   for (const e of input.entries) {
     if (!isYmdInInclusiveRange(e.entry_date, windowStart, windowEnd)) continue;
     entries30 += 1;
     photos30 += photoCountForRow(e);
-    if (e.spotify_track_url && e.spotify_track_url.trim().length > 0) songs30 += 1;
   }
 
   const mondayThisWeek = mondayWeekStartForYmd(todayYmd);
@@ -426,31 +396,6 @@ export function computePairDashboard(input: {
     };
   }
 
-  const playlistIdRaw = input.playlist?.spotify_playlist_id?.trim() ?? "";
-  const playlistNameRaw = input.playlist?.playlist_name?.trim() ?? "";
-  const playlistId = playlistIdRaw.length > 0 ? playlistIdRaw : null;
-  const playlistName = playlistNameRaw.length > 0 ? playlistNameRaw : null;
-  const playlist_open_url =
-    playlistId !== null ? `https://open.spotify.com/playlist/${playlistId}` : null;
-
-  const soundtrackCandidates = input.entries
-    .filter((e) => e.spotify_track_url && e.spotify_track_url.trim().length > 0)
-    .sort((a, b) => {
-      const dc = compareYmd(b.entry_date, a.entry_date);
-      if (dc !== 0) return dc;
-      return b.submitted_at.localeCompare(a.submitted_at);
-    })
-    .slice(0, 10)
-    .map((e) => ({
-      spotify_track_url: e.spotify_track_url as string,
-      title: (e.spotify_track_title ?? "").trim(),
-      artist: (e.spotify_track_artist ?? "").trim(),
-      album_name: e.spotify_track_album_name?.trim() ? e.spotify_track_album_name : null,
-      artwork_url: e.spotify_track_artwork_url?.trim() ? e.spotify_track_artwork_url : null,
-      entry_date: e.entry_date,
-      author_user_id: e.author_user_id,
-    }));
-
   return {
     as_of: now.toISOString(),
     timezone,
@@ -466,17 +411,8 @@ export function computePairDashboard(input: {
     this_month: {
       entries_count: entries30,
       photos_count: photos30,
-      songs_count: songs30,
       window_start: windowStart,
       window_end: windowEnd,
-    },
-    shared_soundtrack: {
-      tracks: soundtrackCandidates,
-      playlist: {
-        spotify_playlist_id: playlistId,
-        playlist_name: playlistName,
-        playlist_open_url,
-      },
     },
   };
 }

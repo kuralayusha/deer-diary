@@ -45,7 +45,6 @@ export async function GET(request: Request) {
         display_name_a: bundle.display_name_a,
         display_name_b: bundle.display_name_b,
         relationship_start_on: bundle.relationship_start_on,
-        spotify_playlist_name: bundle.spotify_playlist_name,
         diary_settings: ds,
         pair_setup_complete: milestonesDone && prefsDone,
         owner_milestones_completed: milestonesDone,

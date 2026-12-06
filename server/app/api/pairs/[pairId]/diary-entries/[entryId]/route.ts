@@ -4,8 +4,6 @@ import {
   validatePhotoDailyUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
-import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
-import { trySyncTrackToPairPlaylist } from "@/lib/spotify/service";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,18 +17,7 @@ type PatchBody = {
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
   journal_daily?: string | null;
-  spotify_track_url?: string | null;
-  spotify_track_title?: string | null;
-  spotify_track_artist?: string | null;
-  spotify_track_album_name?: string | null;
-  spotify_track_artwork_url?: string | null;
 };
-
-function cleanNullableText(value: string | null | undefined): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
 
 export async function GET(
   request: Request,
@@ -113,15 +100,6 @@ export async function PATCH(
   if (body.journal_daily !== undefined) {
     updates.journal_daily = body.journal_daily;
   }
-  if (body.spotify_track_url !== undefined) {
-    const spotifyTrackUrl = cleanNullableText(body.spotify_track_url);
-    updates.spotify_track_url = spotifyTrackUrl;
-    updates.spotify_track_title = spotifyTrackUrl ? cleanNullableText(body.spotify_track_title) : null;
-    updates.spotify_track_artist = spotifyTrackUrl ? cleanNullableText(body.spotify_track_artist) : null;
-    updates.spotify_track_album_name = spotifyTrackUrl ? cleanNullableText(body.spotify_track_album_name) : null;
-    updates.spotify_track_artwork_url = spotifyTrackUrl ? cleanNullableText(body.spotify_track_artwork_url) : null;
-  }
-
   if (body.photo_daily_urls !== undefined) {
     const dailyErr = validatePhotoDailyUrls(body.photo_daily_urls);
     if (dailyErr) return jsonError(400, dailyErr);
@@ -161,13 +139,6 @@ export async function PATCH(
     .single();
 
   if (error) return jsonError(500, error.message);
-
-  if (
-    "spotify_track_url" in body
-    && resolveSpotifyTrackUri(body.spotify_track_url ?? null) !== null
-  ) {
-    await trySyncTrackToPairPlaylist(pairId, data.spotify_track_url);
-  }
 
   return jsonOk({ diary_entry: data });
 }

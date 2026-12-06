@@ -4,8 +4,6 @@ import {
   validatePhotoDailyUrls,
 } from "@/lib/api/diary-entry-validation";
 import { getPairForMember } from "@/lib/api/pair-access";
-import { resolveSpotifyTrackUri } from "@/lib/spotify/parse-track-uri";
-import { trySyncTrackToPairPlaylist } from "@/lib/spotify/service";
 import { getAuthContext, jsonError, jsonOk } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,18 +17,7 @@ type CreateBody = {
   photo_food_urls?: string[];
   photo_outfit_urls?: string[];
   journal_daily?: string | null;
-  spotify_track_url?: string | null;
-  spotify_track_title?: string | null;
-  spotify_track_artist?: string | null;
-  spotify_track_album_name?: string | null;
-  spotify_track_artwork_url?: string | null;
 };
-
-function cleanNullableText(value: string | null | undefined): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
 
 export async function GET(
   request: Request,
@@ -106,7 +93,6 @@ export async function POST(
   if (outfitErr) return jsonError(400, outfitErr);
 
   const authorId = auth.ctx.user.id;
-  const spotifyTrackUrl = cleanNullableText(body.spotify_track_url);
 
   const row = {
     pair_id: pairId,
@@ -119,11 +105,6 @@ export async function POST(
     photo_food_urls: body.photo_food_urls ?? [],
     photo_outfit_urls: body.photo_outfit_urls ?? [],
     journal_daily: body.journal_daily ?? null,
-    spotify_track_url: spotifyTrackUrl,
-    spotify_track_title: spotifyTrackUrl ? cleanNullableText(body.spotify_track_title) : null,
-    spotify_track_artist: spotifyTrackUrl ? cleanNullableText(body.spotify_track_artist) : null,
-    spotify_track_album_name: spotifyTrackUrl ? cleanNullableText(body.spotify_track_album_name) : null,
-    spotify_track_artwork_url: spotifyTrackUrl ? cleanNullableText(body.spotify_track_artwork_url) : null,
   };
 
   const { data, error } = await auth.ctx.supabase
@@ -137,10 +118,6 @@ export async function POST(
       return jsonError(409, "An entry already exists for this date and author");
     }
     return jsonError(500, error.message);
-  }
-
-  if (resolveSpotifyTrackUri(body.spotify_track_url ?? null) !== null) {
-    await trySyncTrackToPairPlaylist(pairId, data.spotify_track_url);
   }
 
   return jsonOk({ diary_entry: data }, { status: 201 });

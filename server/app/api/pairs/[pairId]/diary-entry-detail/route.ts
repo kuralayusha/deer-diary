@@ -20,11 +20,6 @@ type DiaryEntryRow = {
   photo_food_urls: string[];
   photo_outfit_urls: string[];
   journal_daily: string | null;
-  spotify_track_url: string | null;
-  spotify_track_title: string | null;
-  spotify_track_artist: string | null;
-  spotify_track_album_name: string | null;
-  spotify_track_artwork_url: string | null;
   submitted_at: string;
   created_at: string;
   updated_at: string;
@@ -105,13 +100,6 @@ export async function GET(
   const viewerEntryRaw = entries.find((e) => e.author_user_id === viewerUserId) ?? null;
   const partnerEntryRaw = entries.find((e) => e.author_user_id === partnerUserId) ?? null;
 
-  const { data: playlist, error: playlistErr } = await admin
-    .from("pair_spotify_playlists")
-    .select("spotify_playlist_id")
-    .eq("pair_id", pairId)
-    .maybeSingle();
-  if (playlistErr) return jsonError(500, playlistErr.message);
-
   const { data: timelineRows, error: timelineErr } = await admin
     .from("diary_entries")
     .select("entry_date, author_user_id, submitted_at")
@@ -161,7 +149,6 @@ export async function GET(
     countdown_seconds: countdownSeconds,
     viewer_user_id: viewerUserId,
     partner_user_id: partnerUserId,
-    spotify_playlist_id: playlist?.spotify_playlist_id ?? null,
     viewer_entry: viewerEntry,
     partner_entry: partnerEntry,
   });

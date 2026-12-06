@@ -24,7 +24,6 @@ export type ActivePairBundle = {
   display_name_a: string | null;
   display_name_b: string | null;
   relationship_start_on: string | null;
-  spotify_playlist_name: string | null;
 };
 
 /** Latest active pair for this user (member), with diary_settings and both display names. Service role only. */
@@ -86,18 +85,11 @@ export async function loadActivePairBundle(
     .limit(1)
     .maybeSingle();
 
-  const { data: playlist } = await admin
-    .from("pair_spotify_playlists")
-    .select("playlist_name")
-    .eq("pair_id", pairId)
-    .maybeSingle();
-
   return {
     pair,
     diary_settings: (ds as DiarySettingsRow | null) ?? null,
     display_name_a: (sa?.display_name as string | null) ?? null,
     display_name_b: (sb?.display_name as string | null) ?? null,
     relationship_start_on: (relStart?.occurred_on as string | null) ?? null,
-    spotify_playlist_name: (playlist?.playlist_name as string | null) ?? null,
   };
 }

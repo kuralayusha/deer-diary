@@ -11,7 +11,6 @@
 begin;
 
 truncate table
-  public.pair_spotify_playlists,
   public.pair_milestones,
   public.diary_entries,
   public.diary_settings,
