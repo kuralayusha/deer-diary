@@ -13,7 +13,6 @@ struct EntryDetailView: View {
   @State private var zoomedPhotoURL: String?
   @State private var carouselPhotoURLs: [String] = []
   @State private var selectedCarouselURL: String?
-  @State private var spotifyTracksByURI: [String: APIClient.SpotifyTrackSearchResult] = [:]
   @EnvironmentObject private var root: RootFlowViewModel
   @EnvironmentObject private var localization: AppLocalization
 
@@ -155,7 +154,6 @@ struct EntryDetailView: View {
         mediaSection(title: localization.string("Food"), urls: entry.photoFoodUrls)
         mediaSection(title: localization.string("Outfit"), urls: entry.photoOutfitUrls)
         textBlock(title: localization.string("Diary"), text: entry.journalDaily)
-        songCard(entry: entry, playlistId: detail?.spotifyPlaylistId)
       } else {
         Text(placeholder)
           .font(.subheadline)
@@ -288,36 +286,13 @@ struct EntryDetailView: View {
     errorMessage = nil
     defer { isLoading = false }
     do {
-      let loadedDetail = try await APIClient.getDiaryEntryDetail(
+      detail = try await APIClient.getDiaryEntryDetail(
         session: session,
         pairId: pairId,
         date: date
       )
-      detail = loadedDetail
-      await loadSpotifyTrackMetadata(for: loadedDetail)
     } catch {
       errorMessage = error.localizedDescription
-    }
-  }
-
-  @MainActor
-  private func loadSpotifyTrackMetadata(for detail: DiaryEntryDetailResponse) async {
-    let uris = [
-      detail.viewerEntry?.spotifyTrackTitle?.nilIfBlank == nil ? detail.viewerEntry?.spotifyTrackUrl : nil,
-      detail.partnerEntry?.spotifyTrackTitle?.nilIfBlank == nil ? detail.partnerEntry?.spotifyTrackUrl : nil,
-    ]
-    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-    .filter { !$0.isEmpty }
-
-    for uri in Set(uris) where spotifyTracksByURI[uri] == nil {
-      do {
-        let track = try await APIClient.getSpotifyTrack(session: session, uri: uri)
-        spotifyTracksByURI[uri] = track
-        spotifyTracksByURI[track.uri] = track
-      } catch {
-        // Keep the diary readable even if Spotify metadata is temporarily unavailable.
-        continue
-      }
     }
   }
 
@@ -328,94 +303,6 @@ struct EntryDetailView: View {
     default:
       return localization.string("Partner content is not available yet.")
     }
-  }
-
-  @ViewBuilder
-  private func songCard(entry: DiaryEntryDTO, playlistId: String?) -> some View {
-    if let rawURI = entry.spotifyTrackUrl, !rawURI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-      let trimmedURI = rawURI.trimmingCharacters(in: .whitespacesAndNewlines)
-      let track = entry.spotifyTrack ?? spotifyTracksByURI[trimmedURI]
-      let title = entry.spotifyTrackTitle?.nilIfBlank ?? track?.name ?? localization.string("Daily song")
-      let artist = entry.spotifyTrackArtist?.nilIfBlank ?? track?.artistsDisplayLine
-      let album = entry.spotifyTrackAlbumName?.nilIfBlank ?? track?.album.name
-      let artworkURL = entry.spotifyTrackArtworkUrl?.nilIfBlank.flatMap { URL(string: $0) } ?? track?.preferredArtworkURL
-      Button {
-        if let url = SpotifyOpenLink.openTrackURLWithPlaylistContext(trackValue: trimmedURI, playlistId: playlistId) {
-          UIApplication.shared.open(url)
-        } else if let urlString = track?.externalUrls?.spotify, let url = URL(string: urlString) {
-          UIApplication.shared.open(url)
-        } else if let url = URL(string: trimmedURI) {
-          UIApplication.shared.open(url)
-        }
-      } label: {
-        HStack(spacing: GammyTheme.Spacing.sm) {
-          spotifyArtwork(url: artworkURL)
-
-          VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-              .font(GammyTheme.Typography.bodyStrong)
-              .foregroundStyle(GammyTheme.onSurface)
-              .lineLimit(2)
-            if let artist, !artist.isEmpty {
-              Text(artist)
-                .font(GammyTheme.Typography.footnote)
-                .foregroundStyle(GammyTheme.primary.opacity(0.92))
-                .lineLimit(1)
-            }
-            if let album, !album.isEmpty {
-              Text(album)
-                .font(GammyTheme.Typography.footnote)
-                .foregroundStyle(GammyTheme.onSurfaceSecondary)
-                .lineLimit(1)
-            }
-          }
-          Spacer()
-          Image(systemName: "arrow.up.right")
-            .foregroundStyle(GammyTheme.primary)
-        }
-        .padding(GammyTheme.Spacing.sm)
-        .background(
-          RoundedRectangle(cornerRadius: GammyTheme.Radius.sm, style: .continuous)
-            .fill(GammyTheme.surfaceContainerHigh.opacity(0.94))
-        )
-      }
-      .buttonStyle(.plain)
-    }
-  }
-
-  @ViewBuilder
-  private func spotifyArtwork(url: URL?) -> some View {
-    if let url {
-      AsyncImage(url: url) { phase in
-        switch phase {
-        case .success(let image):
-          image.resizable().scaledToFill()
-        case .empty:
-          ZStack { ProgressView() }
-        default:
-          spotifyArtworkPlaceholder
-        }
-      }
-      .frame(width: 64, height: 64)
-      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    } else {
-      spotifyArtworkPlaceholder
-    }
-  }
-
-  private var spotifyArtworkPlaceholder: some View {
-    ZStack {
-      LinearGradient(
-        colors: [GammyTheme.primary.opacity(0.42), GammyTheme.secondary.opacity(0.32)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-      )
-      Image(systemName: "music.note")
-        .font(.title2.weight(.medium))
-        .foregroundStyle(.white.opacity(0.95))
-    }
-    .frame(width: 64, height: 64)
-    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 
   private var photoCarousel: some View {

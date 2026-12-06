@@ -1109,7 +1109,6 @@ private struct PairDiaryHomeChromePreview: View {
         displayNameA: "You",
         displayNameB: "Partner",
         relationshipStartOn: "2026-05-01",
-        spotifyPlaylistName: "Deer Diary - You & Partner",
         diarySettings: nil,
         pairSetupComplete: true,
         ownerMilestonesCompleted: true,

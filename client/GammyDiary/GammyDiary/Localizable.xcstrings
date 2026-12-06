@@ -324,9 +324,6 @@
         }
       }
     },
-    "Choose a song or clear the search to skip." : {
-
-    },
     "Choose photo" : {
       "localizations" : {
         "en" : {
@@ -490,22 +487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Günlük fotoğraflar"
-          }
-        }
-      }
-    },
-    "Daily song" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily song"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Günün şarkısı"
           }
         }
       }
@@ -719,61 +700,6 @@
         }
       }
     },
-    "dashboard.soundtrack.fallbackTitle" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your soundtrack"
-          }
-        }
-      }
-    },
-    "dashboard.soundtrack.openPlaylist" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open playlist in Spotify"
-          }
-        }
-      }
-    },
-    "dashboard.soundtrack.title" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shared soundtrack"
-          }
-        }
-      }
-    },
-    "dashboard.soundtrack.unknownArtist" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unknown artist"
-          }
-        }
-      }
-    },
-    "dashboard.soundtrack.unknownTitle" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unknown track"
-          }
-        }
-      }
-    },
     "dashboard.streak.subtitle" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -869,17 +795,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photos"
-          }
-        }
-      }
-    },
-    "dashboard.thisMonth.songs" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Songs"
           }
         }
       }
@@ -1306,9 +1221,6 @@
           }
         }
       }
-    },
-    "Enter at least 3 characters." : {
-
     },
     "Enter your display name to continue." : {
       "localizations" : {
@@ -1904,9 +1816,6 @@
     "Pick the day your relationship began. You can fine-tune details later in settings." : {
 
     },
-    "Playlist display name" : {
-
-    },
     "Please add at least one daily photo." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1993,7 +1902,7 @@
     "Relationship date saved." : {
 
     },
-    "Relationship date, pair actions, Spotify playlist" : {
+    "Relationship date and pair actions" : {
 
     },
     "Relationship start" : {
@@ -2045,22 +1954,6 @@
     },
     "Remove photo?" : {
 
-    },
-    "Remove song" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove song"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Şarkıyı kaldır"
-          }
-        }
-      }
     },
     "Replace and accept" : {
       "localizations" : {
@@ -2157,46 +2050,11 @@
     "Save Photo" : {
 
     },
-    "Save Playlist Name" : {
-
-    },
     "Save Relationship Date" : {
 
     },
     "Saving your diary…" : {
 
-    },
-    "Search artist or song…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search artist or song…"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sanatçı veya şarkı ara…"
-          }
-        }
-      }
-    },
-    "Search Spotify (3+ characters), pick a track, or skip." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search Spotify (3+ characters), pick a track, or skip."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spotify’da ara (3+ karakter), bir şarkı seç veya atla."
-          }
-        }
-      }
     },
     "Select the code to copy it." : {
       "localizations" : {
@@ -2317,9 +2175,6 @@
       }
     },
     "Skips adding photos for this step." : {
-
-    },
-    "Spotify Playlist Name" : {
 
     },
     "Starts setup steps" : {

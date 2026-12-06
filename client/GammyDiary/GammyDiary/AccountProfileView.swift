@@ -32,7 +32,7 @@ struct AccountProfileView: View {
           } label: {
             settingsRow(
               title: localization.string("Diary & Pair Settings"),
-              subtitle: localization.string("Relationship date, pair actions, Spotify playlist"),
+              subtitle: localization.string("Relationship date and pair actions"),
               icon: "heart.text.square"
             )
           }
@@ -483,19 +483,16 @@ private struct DiaryPairSettingsView: View {
   @EnvironmentObject private var root: RootFlowViewModel
   @EnvironmentObject private var localization: AppLocalization
   @State private var relationshipStart = Date()
-  @State private var spotifyName = ""
   @State private var message: String?
   @State private var showBrokePairDone = false
 
   private var activePair: MeResponse.ActivePairDTO? { root.activePair }
   private var canEditPair: Bool { activePair?.isOwner == true }
-  private let spotifyPrefix = "Deer Diary - "
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: GammyTheme.Spacing.lg) {
         relationshipCard
-        spotifyCard
         brokePairCard
         if let message {
           Text(message)
@@ -541,28 +538,6 @@ private struct DiaryPairSettingsView: View {
     .gammyCard()
   }
 
-  private var spotifyCard: some View {
-    VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      Text(localization.string("Spotify Playlist Name"))
-        .font(GammyTheme.Typography.bodyStrong)
-      Text(spotifyPrefix)
-        .font(GammyTheme.Typography.footnote)
-        .foregroundStyle(GammyTheme.onSurfaceSecondary)
-      TextField(localization.string("Playlist display name"), text: spotifyBinding)
-        .gammyInputField()
-      Text("\(spotifyName.count)/30")
-        .font(GammyTheme.Typography.footnote)
-        .foregroundStyle(GammyTheme.onSurfaceSecondary)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-      Button(localization.string("Save Playlist Name")) {
-        message = nil
-        GammyFeedback.completed()
-      }
-      .buttonStyle(GammySecondaryButtonStyle())
-    }
-    .gammyCard()
-  }
-
   private var brokePairCard: some View {
     VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
       Text(localization.string("Broke Pair"))
@@ -578,26 +553,11 @@ private struct DiaryPairSettingsView: View {
     .gammyCard()
   }
 
-  private var spotifyBinding: Binding<String> {
-    Binding(
-      get: { spotifyName },
-      set: { spotifyName = String($0.prefix(30)) }
-    )
-  }
-
   private func seedState() {
     guard let pair = activePair else { return }
     relationshipStart = Self.dateFromISO(pair.relationshipStartOn)
       ?? Self.dateFromISO(pair.createdAt)
       ?? relationshipStart
-    let raw = pair.spotifyPlaylistName?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let withoutPrefix: String?
-    if let raw, raw.hasPrefix(spotifyPrefix) {
-      withoutPrefix = String(raw.dropFirst(spotifyPrefix.count))
-    } else {
-      withoutPrefix = raw
-    }
-    spotifyName = String((withoutPrefix?.nilIfBlank ?? "\(pair.displayNameA ?? "You") & \(pair.displayNameB ?? "Partner")").prefix(30))
   }
 
   @MainActor

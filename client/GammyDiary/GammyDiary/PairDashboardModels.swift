@@ -11,7 +11,6 @@ struct PairDashboardSnapshot: Decodable, Equatable {
   let emotionalSync: DashboardEmotionalSync
   let moodTrends: DashboardMoodTrends
   let thisMonth: DashboardThisMonth
-  let sharedSoundtrack: DashboardSharedSoundtrack
 }
 
 struct DashboardPulse: Decodable, Equatable {
@@ -79,28 +78,6 @@ struct DashboardWeeklyTrendPoint: Decodable, Equatable {
 struct DashboardThisMonth: Decodable, Equatable {
   let entriesCount: Int
   let photosCount: Int
-  let songsCount: Int
   let windowStart: String
   let windowEnd: String
-}
-
-struct DashboardSharedSoundtrack: Decodable, Equatable {
-  let tracks: [DashboardSoundtrackTrack]
-  let playlist: DashboardSoundtrackPlaylist
-}
-
-struct DashboardSoundtrackTrack: Decodable, Equatable {
-  let spotifyTrackUrl: String
-  let title: String
-  let artist: String
-  let albumName: String?
-  let artworkUrl: String?
-  let entryDate: String
-  let authorUserId: UUID
-}
-
-struct DashboardSoundtrackPlaylist: Decodable, Equatable {
-  let spotifyPlaylistId: String?
-  let playlistName: String?
-  let playlistOpenUrl: String?
 }

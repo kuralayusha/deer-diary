@@ -58,7 +58,6 @@ struct MeResponse: Decodable {
     let displayNameA: String?
     let displayNameB: String?
     let relationshipStartOn: String?
-    let spotifyPlaylistName: String?
     let diarySettings: DiarySettingsForPairDTO?
     let pairSetupComplete: Bool
     let ownerMilestonesCompleted: Bool
@@ -92,12 +91,6 @@ struct DiaryEntryDTO: Decodable {
   let journalHighlight: String?
   let journalLowlight: String?
   let journalDaily: String?
-  let spotifyTrackUrl: String?
-  let spotifyTrack: APIClient.SpotifyTrackSearchResult?
-  let spotifyTrackTitle: String?
-  let spotifyTrackArtist: String?
-  let spotifyTrackAlbumName: String?
-  let spotifyTrackArtworkUrl: String?
   let submittedAt: String
   let createdAt: String
   let updatedAt: String
@@ -121,7 +114,6 @@ struct DiaryEntryDetailResponse: Decodable {
   let partnerUserId: UUID
   let viewerDisplayName: String?
   let partnerDisplayName: String?
-  let spotifyPlaylistId: String?
   let viewerEntry: DiaryEntryDTO?
   let partnerEntry: DiaryEntryDTO?
 }
@@ -391,161 +383,6 @@ enum APIClient {
     return try jsonDecoder.decode(DiaryEntryResponse.self, from: response).diaryEntry
   }
 
-  struct SpotifyTrackSearchResult: Decodable, Identifiable {
-    struct Artist: Decodable {
-      let name: String
-    }
-
-    struct AlbumImage: Decodable {
-      let url: String
-      let height: Int?
-      let width: Int?
-    }
-
-    struct Album: Decodable {
-      let name: String
-      let images: [AlbumImage]
-
-      init(name: String, images: [AlbumImage]) {
-        self.name = name
-        self.images = images
-      }
-
-      init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        images = try c.decodeIfPresent([AlbumImage].self, forKey: .images) ?? []
-      }
-
-      enum CodingKeys: String, CodingKey {
-        case name
-        case images
-      }
-    }
-
-    struct ExternalUrls: Decodable {
-      let spotify: String?
-    }
-
-    let id: String
-    let name: String
-    let artists: [Artist]
-    let uri: String
-    let previewUrl: String?
-    let externalUrls: ExternalUrls?
-    let durationMs: Int
-    let album: Album
-
-    enum CodingKeys: String, CodingKey {
-      case id, name, artists, uri, album
-      case previewUrl = "preview_url"
-      case externalUrls = "external_urls"
-      case durationMs = "duration_ms"
-    }
-
-    init(from decoder: Decoder) throws {
-      let c = try decoder.container(keyedBy: CodingKeys.self)
-      id = try c.decode(String.self, forKey: .id)
-      name = try c.decode(String.self, forKey: .name)
-      artists = try c.decode([Artist].self, forKey: .artists)
-      uri = try c.decode(String.self, forKey: .uri)
-      previewUrl = try c.decodeIfPresent(String.self, forKey: .previewUrl)
-      externalUrls = try c.decodeIfPresent(ExternalUrls.self, forKey: .externalUrls)
-      durationMs = try c.decodeIfPresent(Int.self, forKey: .durationMs) ?? 0
-      album = try c.decodeIfPresent(Album.self, forKey: .album)
-        ?? Album(name: "", images: [])
-    }
-
-    var artistsDisplayLine: String {
-      artists.map(\.name).filter { !$0.isEmpty }.joined(separator: ", ")
-    }
-
-    var preferredArtworkURL: URL? {
-      let imgs = album.images
-      guard !imgs.isEmpty else { return nil }
-      let sorted = imgs.sorted { ($0.width ?? 0) > ($1.width ?? 0) }
-      if let mid = sorted.first(where: {
-        let w = $0.width ?? 0
-        return w <= 320 && w >= 160
-      }) {
-        return URL(string: mid.url)
-      }
-      return URL(string: sorted[0].url)
-    }
-
-    static func formatDuration(ms: Int) -> String {
-      guard ms > 0 else { return "—" }
-      let s = ms / 1000
-      let m = s / 60
-      let r = s % 60
-      return String(format: "%d:%02d", m, r)
-    }
-  }
-
-  private struct SpotifySearchTracksResponse: Decodable {
-    let tracks: [SpotifyTrackSearchResult]
-  }
-
-  private struct SpotifyTrackResponse: Decodable {
-    let track: SpotifyTrackSearchResult
-  }
-
-  static func searchSpotifyTracks(session: Session, query: String) async throws -> [SpotifyTrackSearchResult] {
-    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard trimmed.count >= 3 else { return [] }
-    let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? trimmed
-    let data = try await request(
-      path: "/api/spotify/search?q=\(encoded)",
-      method: "GET",
-      session: session,
-      body: nil
-    )
-    return try jsonDecoder.decode(SpotifySearchTracksResponse.self, from: data).tracks
-  }
-
-  static func getSpotifyTrack(session: Session, uri: String) async throws -> SpotifyTrackSearchResult {
-    let trimmed = uri.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { throw APIClientError.invalidURL }
-    let queryName: String
-    let queryValue: String
-    if let id = spotifyTrackId(from: trimmed) {
-      queryName = "id"
-      queryValue = id
-    } else {
-      queryName = "uri"
-      queryValue = trimmed
-    }
-    let encoded = queryValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? queryValue
-    let data = try await request(
-      path: "/api/spotify/track?\(queryName)=\(encoded)",
-      method: "GET",
-      session: session,
-      body: nil
-    )
-    return try jsonDecoder.decode(SpotifyTrackResponse.self, from: data).track
-  }
-
-  private static func spotifyTrackId(from value: String) -> String? {
-    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil {
-      return trimmed
-    }
-    if trimmed.hasPrefix("spotify:track:") {
-      let id = String(trimmed.dropFirst("spotify:track:".count))
-      return id.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil ? id : nil
-    }
-    guard
-      let url = URL(string: trimmed),
-      url.host?.contains("open.spotify.com") == true
-    else { return nil }
-    let components = url.pathComponents
-    guard let trackIndex = components.firstIndex(of: "track"), components.indices.contains(trackIndex + 1) else {
-      return nil
-    }
-    let id = components[trackIndex + 1]
-    return id.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil ? id : nil
-  }
-
   static func signDiaryUpload(
     session: Session,
     pairId: UUID,
@@ -691,11 +528,6 @@ enum APIClient {
     let journalHighlight: String?
     let journalLowlight: String?
     let journalDaily: String?
-    let spotifyTrackUrl: String?
-    let spotifyTrackTitle: String?
-    let spotifyTrackArtist: String?
-    let spotifyTrackAlbumName: String?
-    let spotifyTrackArtworkUrl: String?
   }
 
   private struct DiaryUploadSignBody: Encodable {

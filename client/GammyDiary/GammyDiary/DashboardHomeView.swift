@@ -16,11 +16,6 @@ struct DashboardHomeView: View {
   @EnvironmentObject private var dashboardStore: PairDashboardStore
   @EnvironmentObject private var localization: AppLocalization
 
-  @Environment(\.openURL) private var openURL
-
-  /// DB snapshot boşken (eski entry'ler) `EntryDetailView` gibi canlı Spotify meta'sını çekip cache'leriz.
-  @State private var spotifyTracksByURI: [String: APIClient.SpotifyTrackSearchResult] = [:]
-
   private var pairId: UUID? {
     root.activePair?.id
   }
@@ -76,7 +71,6 @@ struct DashboardHomeView: View {
           emotionalSyncSection(snap)
           moodTrendsSection(snap)
           thisMonthSection(snap)
-          soundtrackSection(snap)
         }
       }
       .padding(GammyTheme.Spacing.md)
@@ -87,10 +81,6 @@ struct DashboardHomeView: View {
     .task(id: pairId) {
       guard AppConfig.shouldEnableLiveServices, let session = auth.session else { return }
       await dashboardStore.loadIfNeeded(session: session, pairId: pairId)
-      await hydrateSoundtrackMetadata(pairId: pairId)
-    }
-    .onChange(of: dashboardStore.snapshot(for: pairId)) { _, _ in
-      Task { await hydrateSoundtrackMetadata(pairId: pairId) }
     }
   }
 
@@ -98,44 +88,12 @@ struct DashboardHomeView: View {
   private func refresh(pairId: UUID) async {
     guard let session = auth.session, AppConfig.shouldEnableLiveServices else { return }
     await dashboardStore.forceRefresh(session: session, pairId: pairId)
-    await hydrateSoundtrackMetadata(pairId: pairId)
   }
 
   @MainActor
   private func retry(pairId: UUID) async {
     guard let session = auth.session, AppConfig.shouldEnableLiveServices else { return }
     await dashboardStore.forceRefresh(session: session, pairId: pairId)
-    await hydrateSoundtrackMetadata(pairId: pairId)
-  }
-
-  /// DB snapshot'ı eksik track'ler için Spotify'dan canlı meta çekip cache'ler (EntryDetailView ile aynı yaklaşım).
-  @MainActor
-  private func hydrateSoundtrackMetadata(pairId: UUID) async {
-    guard
-      AppConfig.shouldEnableLiveServices,
-      let session = auth.session,
-      let snap = dashboardStore.snapshot(for: pairId)
-    else { return }
-
-    let urisNeedingMeta: [String] = snap.sharedSoundtrack.tracks.compactMap { track in
-      let needsTitle = track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      let needsArtist = track.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      let needsArt = (track.artworkUrl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-      guard needsTitle || needsArtist || needsArt else { return nil }
-      let uri = track.spotifyTrackUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !uri.isEmpty, spotifyTracksByURI[uri] == nil else { return nil }
-      return uri
-    }
-
-    for uri in Set(urisNeedingMeta) {
-      do {
-        let result = try await APIClient.getSpotifyTrack(session: session, uri: uri)
-        spotifyTracksByURI[uri] = result
-        spotifyTracksByURI[result.uri] = result
-      } catch {
-        continue
-      }
-    }
   }
 
   // MARK: - Sections
@@ -429,8 +387,6 @@ struct DashboardHomeView: View {
         thisMonthMetric(label: loc("dashboard.thisMonth.entries"), value: snap.thisMonth.entriesCount)
         thisMonthDivider
         thisMonthMetric(label: loc("dashboard.thisMonth.photos"), value: snap.thisMonth.photosCount)
-        thisMonthDivider
-        thisMonthMetric(label: loc("dashboard.thisMonth.songs"), value: snap.thisMonth.songsCount)
       }
       .padding(.vertical, GammyTheme.Spacing.xs)
       .background(
@@ -462,162 +418,6 @@ struct DashboardHomeView: View {
     }
     .frame(maxWidth: .infinity)
     .padding(.vertical, GammyTheme.Spacing.sm)
-  }
-
-  private func soundtrackSection(_ snap: PairDashboardSnapshot) -> some View {
-    let rawName = snap.sharedSoundtrack.playlist.playlistName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let title = soundtrackPlaylistDisplayTitle(raw: rawName)
-
-    return VStack(alignment: .leading, spacing: GammyTheme.Spacing.md) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(loc("dashboard.soundtrack.title"))
-          .font(.headline)
-          .foregroundStyle(GammyTheme.onSurface)
-          .lineLimit(1)
-        Spacer(minLength: 8)
-        Text(title)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(GammyTheme.onSurfaceVariant)
-          .lineLimit(1)
-          .minimumScaleFactor(0.82)
-      }
-
-      if snap.sharedSoundtrack.tracks.isEmpty {
-        Text(loc("dashboard.notEnoughData"))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      } else {
-        VStack(spacing: 0) {
-          let tracks = snap.sharedSoundtrack.tracks
-          let playlistId = snap.sharedSoundtrack.playlist.spotifyPlaylistId
-          ForEach(Array(tracks.enumerated()), id: \.offset) { idx, track in
-            soundtrackRow(track, playlistId: playlistId)
-            if idx < tracks.count - 1 {
-              Divider().opacity(0.35)
-            }
-          }
-        }
-      }
-
-      if let urlString = snap.sharedSoundtrack.playlist.playlistOpenUrl,
-         let url = URL(string: urlString)
-      {
-        Button {
-          GammyFeedback.stepChanged()
-          openURL(url)
-        } label: {
-          Text(loc("dashboard.soundtrack.openPlaylist"))
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(GammySecondaryButtonStyle())
-      }
-    }
-    .gammyCard()
-  }
-
-  private func soundtrackPlaylistDisplayTitle(raw: String) -> String {
-    guard !raw.isEmpty else { return loc("dashboard.soundtrack.fallbackTitle") }
-    return stripDeerDiaryPlaylistPrefix(raw)
-  }
-
-  /// Playlist başlığında yalnızca gösterim için ürün önekini kaldırır (`Deer Diary - `).
-  private func stripDeerDiaryPlaylistPrefix(_ name: String) -> String {
-    let prefix = "Deer Diary - "
-    guard name.lowercased().hasPrefix(prefix.lowercased()) else { return name }
-    let rest = String(name.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-    return rest.isEmpty ? name : rest
-  }
-
-  private func soundtrackRow(_ track: DashboardSoundtrackTrack, playlistId: String?) -> some View {
-    let liveMeta = spotifyTracksByURI[track.spotifyTrackUrl.trimmingCharacters(in: .whitespacesAndNewlines)]
-    let dbTitle = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    let dbArtist = track.artist.trimmingCharacters(in: .whitespacesAndNewlines)
-    let dbArtwork = track.artworkUrl?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
-    let resolvedTitle: String = {
-      if !dbTitle.isEmpty { return dbTitle }
-      if let live = liveMeta?.name, !live.isEmpty { return live }
-      return loc("dashboard.soundtrack.unknownTitle")
-    }()
-    let resolvedArtist: String = {
-      if !dbArtist.isEmpty { return dbArtist }
-      if let live = liveMeta?.artistsDisplayLine, !live.isEmpty { return live }
-      return loc("dashboard.soundtrack.unknownArtist")
-    }()
-    let resolvedArtworkURL: String? = {
-      if !dbArtwork.isEmpty { return dbArtwork }
-      if let live = liveMeta?.preferredArtworkURL?.absoluteString, !live.isEmpty { return live }
-      return nil
-    }()
-
-    return Button {
-      guard
-        let u = SpotifyOpenLink.openTrackURLPreferringPlaylistContext(
-          trackValue: track.spotifyTrackUrl,
-          playlistId: playlistId
-        )
-      else { return }
-      GammyFeedback.stepChanged()
-      openURL(u)
-    } label: {
-      HStack(alignment: .center, spacing: GammyTheme.Spacing.sm) {
-        artworkView(urlString: resolvedArtworkURL)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(resolvedTitle)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(GammyTheme.onSurface)
-            .lineLimit(1)
-            .truncationMode(.tail)
-          Text(resolvedArtist)
-            .font(.caption)
-            .foregroundStyle(GammyTheme.onSurfaceVariant)
-            .lineLimit(1)
-            .truncationMode(.tail)
-          Text(track.entryDate)
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-        }
-        Spacer(minLength: 4)
-        Image(systemName: "chevron.right")
-          .font(.caption.weight(.bold))
-          .foregroundStyle(.tertiary)
-      }
-      .padding(.vertical, 10)
-    }
-    .buttonStyle(.plain)
-  }
-
-  @ViewBuilder
-  private func artworkView(urlString: String?) -> some View {
-    let size: CGFloat = 56
-    if let s = urlString?.trimmingCharacters(in: .whitespacesAndNewlines), let u = URL(string: s) {
-      AsyncImage(url: u) { phase in
-        switch phase {
-        case .empty:
-          RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(GammyTheme.surfaceContainerHigh)
-            .overlay { ProgressView().scaleEffect(0.7) }
-        case let .success(img):
-          img
-            .resizable()
-            .scaledToFill()
-        default:
-          RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(GammyTheme.surfaceContainerHigh)
-        }
-      }
-      .frame(width: size, height: size)
-      .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    } else {
-      RoundedRectangle(cornerRadius: 10, style: .continuous)
-        .fill(GammyTheme.surfaceContainerHigh)
-        .frame(width: size, height: size)
-        .overlay {
-          Image(systemName: "music.note")
-            .foregroundStyle(GammyTheme.onSurfaceVariant)
-        }
-    }
   }
 }
 
