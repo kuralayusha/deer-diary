@@ -9,11 +9,12 @@ Node.js 22+ and a Supabase project.
 ## Database
 
 In the Supabase SQL editor, run the files in [`sql/`](sql/) in numeric order,
-`01` to `22`. They create the tables, row level security policies, the signup
-trigger and the private `diary-media` storage bucket.
+`01` to `23`. They create the tables, row level security policies, the signup
+trigger, the private `diary-media` storage bucket and the invite function.
 
 - `sql/99_reset_database.sql` **deletes all app data**. It is for development only and is not part of setup.
 - `sql/migrations/` is only for databases created from an older version of this schema.
+  Run them in order before deploying the new server.
 
 ## Run
 
@@ -64,10 +65,14 @@ Every `/api` route expects `Authorization: Bearer <Supabase access token>`.
 - Partner entries are readable only after you write your own for the same date.
 - Photos live in a private bucket under `pairs/{pairId}/users/{userId}/`. Clients can
   reach only their own folder; partner photos are served as short-lived signed URLs.
-- The service role key is used only on the server, after a pair membership check.
+- The service role key is used only on the server, after the caller is authenticated.
+- Invite codes are random. Accepting one runs as a single locked database transaction.
+- Dashboard averages and photo counts leave out partner entries you have not unlocked.
 
 ## Checks
 
+Tests run the real SQL schema in an in-memory Postgres, so no Supabase project is needed.
+
 ```bash
-npx tsc --noEmit && npm run lint && npm run build
+npm test && npx tsc --noEmit && npm run lint && npm run build
 ```

@@ -23,7 +23,7 @@ locked until you have written your own. No feed, no followers, just the two of y
   a journal, and optional daily, food and outfit photos.
 - **Timeline:** one card per day, long quiet stretches collapsed, time zone aware.
 - **Dashboard:** shared streak, emotional sync, mood trends and a "relationship pulse" score.
-- **Pairing:** invite codes and invite links, relationship milestones.
+- **Pairing:** random invite codes and invite links, relationship milestones.
 - **Sign in** with Apple or Google, through Supabase Auth.
 - **Languages:** English and Turkish.
 
@@ -54,16 +54,23 @@ locked until you have written your own. No feed, no followers, just the two of y
 
 ## Project status
 
-This started as a personal project and is shared as is. It works as an MVP, with
-these known gaps:
+This started as a personal project and is shared as is. It works as an MVP.
 
-- **Delete Account** and **Broke Pair** are screens only; neither does anything on the server yet.
-  An App Store release needs real account deletion.
-- Sign in with Apple needs its capability added to the Xcode target.
-- Dashboard mood trends can include your partner's values for a day you have not written yet.
-- Accepting an invite is not a single database transaction.
-- An invite code is derived from the user ID, so it stays the same across pairings.
-- There are no automated tests.
+### Not implemented, on purpose
+
+**Delete Account** and **Broke Pair** are screens only: neither changes anything on
+the server. Both mean irreversibly deleting shared diary data, and I did not want
+to risk losing my own entries while working on them. An App Store release would
+need real account deletion.
+
+**Sign in with Apple** is wired up in the code, but the Xcode target does not have the
+capability. Add it with your own Apple Developer team (see [client/README.md](client/README.md)).
+
+### Worth knowing
+
+- Accepting a new invite while already paired does delete the old shared diary,
+  after a confirmation in the app.
+- The server has tests; the iOS app does not.
 
 Earlier versions had a Spotify "song of the day" and a shared playlist. They were
 removed because Spotify developer API access is no longer available to the project.
