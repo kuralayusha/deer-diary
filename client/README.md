@@ -17,8 +17,7 @@ Replace the placeholders:
 | `GammyDiary/GammyDiary/GammyDiary.entitlements` | `applinks:` domain |
 | Xcode → Signing & Capabilities | Your team and bundle identifier; add **Sign in with Apple** |
 
-`GoogleService-Info.plist` and the Google URL scheme in `Info.plist` hold placeholders.
-The current Google sign-in goes through Supabase OAuth and does not read them.
+The Google URL scheme in `Info.plist` holds a placeholder. `GoogleService-Info.plist` is not in the repo (it is git-ignored). The current Google sign-in goes through Supabase OAuth and does not read it; add your own file only if you wire up Firebase.
 
 In Supabase → Authentication:
 
